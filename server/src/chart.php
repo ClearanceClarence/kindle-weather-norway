@@ -6,11 +6,18 @@ declare(strict_types=1);
  * The 24-hour meteogram used by the "Graf" screen.
  */
 
+// The plot's grays by how far down the sun is: the background, and the
+// fill under the curve, which is always a step darker than what is behind it.
+const PLOT_SHADE = [CIVIL_TWILIGHT => 244, NAUTICAL_TWILIGHT => 232, NIGHT => 216];
+const CURVE_FILL = [SUN_UP => 232, CIVIL_TWILIGHT => 221, NAUTICAL_TWILIGHT => 206, NIGHT => 188];
+
 /**
  * Meteogram for the next 24 hours. From the top: weather icons, temperature
  * and "feels like" every third hour, the temperature curve over a labelled
- * grid, chance and amount of precipitation, hourly precipitation bars, and wind.
- * $sun (from graph_sun()) shades the hours when the sun is down.
+ * grid, hourly precipitation hanging from the plot with amount and chance
+ * where there is any, the hours, and wind.
+ * $sun (from graph_sun()) shades the hours when the sun is down, darker the
+ * deeper the twilight.
  */
 function draw_chart(Canvas $canvas, array $points, float $y0, array $sun = []): void
 {
@@ -37,11 +44,11 @@ function draw_chart(Canvas $canvas, array $points, float $y0, array $sun = []): 
     // Rows above the curve: icon, temperature, feels like.
     foreach ($cols as $i => $x) {
         $point = $points[$i];
-        $canvas->icon($point['icon'], $x - 28, $y0 + 8, 56, 1.9);
-        $canvas->text(fmt_temp($point['temp']), $x, $y0 + 96, 36, 'Bold', INK, 'center');
-        $canvas->text(fmt_temp($point['feels']), $x, $y0 + 140, 28, 'Medium', GRAY, 'center');
+        $canvas->icon($point['icon'], $x - 28, $y0, 56, 1.9);
+        $canvas->text(fmt_temp($point['temp']), $x, $y0 + 84, 36, 'Bold', INK, 'center');
+        $canvas->text(fmt_temp($point['feels']), $x, $y0 + 124, 28, 'Medium', GRAY, 'center');
     }
-    $axisLabel(t('føles'), $y0 + 140);
+    $axisLabel(t('føles'), $y0 + 124);
 
     // Temperature scale: round the range outwards to whole grid steps.
     $temps = array_column($points, 'temp');
@@ -62,8 +69,8 @@ function draw_chart(Canvas $canvas, array $points, float $y0, array $sun = []): 
     };
     $axisLo = floor(($scaleLo - 0.3) / $grid) * $grid;
     $axisHi = ceil(($scaleHi + 0.3) / $grid) * $grid;
-    $top = $y0 + 188;
-    $bottom = $y0 + 490;
+    $top = $y0 + 172;
+    $bottom = $y0 + 560;
     $yAt = fn(float $temperature) => $top + ($axisHi - $temperature) / ($axisHi - $axisLo) * ($bottom - $top);
 
     // Smooth curve through hourly values (Catmull-Rom spline).
@@ -87,29 +94,20 @@ function draw_chart(Canvas $canvas, array $points, float $y0, array $sun = []): 
     };
     $curve = $spline($temps);
 
-    // Night: the stretches between sunset and sunrise, as [left, right] in pixels.
+    // The hours when the sun is down, darker in three steps the deeper the
+    // twilight. The fill under the curve follows the same steps. The grid
+    // goes on top of both.
     $xAtTime = fn(int $time) => $x0 + ($time - $points[0]['t']) / 3600 * $step;
-    $nights = [];
-    $dark = $sun['dark'] ?? false;
-    $from = $x0;
-    foreach ($sun['events'] ?? [] as $event) {
-        if ($dark) {
-            $nights[] = [$from, $xAtTime($event['t'])];
-        }
-        $dark = !$event['up'];
-        $from = $xAtTime($event['t']);
+    $shades = $sun['shades'] ?? [];
+    foreach ($shades as $shade) {
+        $left = $xAtTime($shade['from']);
+        $canvas->rect($left, $top, $xAtTime($shade['to']) - $left, $bottom - $top, PLOT_SHADE[$shade['depth']]);
     }
-    if ($dark) {
-        $nights[] = [$from, $x1];
-    }
-
-    // Light fill under the curve, darker at night, then the grid on top of it.
-    foreach ($nights as [$left, $right]) {
-        $canvas->rect($left, $top, $right - $left, $bottom - $top, 242);
-    }
-    $canvas->polygon(array_merge($curve, [[$x1, $bottom], [$x0, $bottom]]), 232);
-    foreach ($nights as [$left, $right]) {
-        $canvas->polygon(array_merge(curve_between($curve, $left, $right), [[$right, $bottom], [$left, $bottom]]), 208);
+    $canvas->polygon(array_merge($curve, [[$x1, $bottom], [$x0, $bottom]]), CURVE_FILL[SUN_UP]);
+    foreach ($shades as $shade) {
+        $left = $xAtTime($shade['from']);
+        $right = $xAtTime($shade['to']);
+        $canvas->polygon(array_merge(curve_between($curve, $left, $right), [[$right, $bottom], [$left, $bottom]]), CURVE_FILL[$shade['depth']]);
     }
     for ($temperature = $axisLo; $temperature <= $axisHi + 0.01; $temperature += $grid) {
         $zero = abs($temperature) < 0.01;
@@ -193,51 +191,58 @@ function draw_chart(Canvas $canvas, array $points, float $y0, array $sun = []): 
         $canvas->text($label, max($x0 + 40, min($x1 - 40, $xAt($i))), $y, 20, 'Medium', GRAY, 'center');
     }
 
-    // Rows under the curve: chance of precipitation and amount for the three hours.
+    // Precipitation per hour hangs from the plot. Under it, for each period
+    // with any: the amount and the chance. Dry periods show nothing.
+    $canvas->rect($x0, $bottom, $x1 - $x0, 3, INK);
     $mm = array_column($points, 'mm');
-    foreach ($cols as $i => $x) {
-        if ($i >= $count - 1) {
-            continue;
-        }
-        if ($points[$i]['pop'] !== null) {
-            $canvas->text((int) (round((float) $points[$i]['pop'] / 5) * 5) . ' %', $x, $bottom + 40, 26, 'Medium', GRAY, 'center');
-        }
-        $sum = array_sum(array_slice($mm, $i, 3));
-        $dry = $sum < 0.05;
-        $amount = $dry ? '0' : number_format($sum, 1, decimal_mark(), '');
-        $canvas->text($amount, $x, $bottom + 82, 28, $dry ? 'Medium' : 'Bold', $dry ? GRAY : INK, 'center');
-    }
-    $axisLabel('mm', $bottom + 82);
-
-    // Precipitation per hour.
-    $base = $bottom + 164;
     $maxMm = max(1.0, max($mm));
     for ($i = 0; $i < $count - 1; $i++) {
         if ($mm[$i] >= 0.05) {
-            $barHeight = max(6, $mm[$i] / $maxMm * 48);
-            $canvas->rect($xAt($i) + 4, $base - $barHeight, $step - 8, $barHeight, INK);
+            $canvas->rect($xAt($i) + 4, $bottom + 3, $step - 8, max(6, $mm[$i] / $maxMm * 48), INK);
         }
     }
-    $canvas->rect($x0, $base, $x1 - $x0, 3, INK);
+    // The periods run between the three-hour columns; the first and the
+    // last can be shorter.
+    $starts = array_keys($cols);
+    if ($starts[0] > 0) {
+        array_unshift($starts, 0);
+    }
+    $wet = false;
+    foreach ($starts as $n => $i) {
+        $hours = min($starts[$n + 1] ?? $count - 1, $count - 1) - $i;
+        $sum = array_sum(array_slice($mm, $i, $hours));
+        if ($hours < 1 || $sum < 0.05) {
+            continue;
+        }
+        $wet = true;
+        $middle = $xAt($i) + $hours / 2 * $step;
+        $canvas->text(number_format($sum, 1, decimal_mark(), ''), $middle, $bottom + 76, 28, 'Bold', INK, 'center');
+        if ($points[$i]['pop'] !== null) {
+            $canvas->text((int) (round((float) $points[$i]['pop'] / 5) * 5) . ' %', $middle, $bottom + 106, 22, 'Medium', GRAY, 'center');
+        }
+    }
+    if ($wet) {
+        $axisLabel('mm', $bottom + 76);
+    }
 
-    // Hours along the bottom.
+    // Hours, each tied to the plot by a tick.
     foreach ($cols as $i => $x) {
-        $canvas->rect($xAt($i) - 1, $base, 2, 10, INK);
-        $canvas->text($points[$i]['hour'], $x, $base + 40, 30, 'Medium', GRAY, 'center');
+        $canvas->rect($xAt($i) - 1.5, $bottom - 12, 3, 12, INK);
+        $canvas->text($points[$i]['hour'], $x, $bottom + 150, 30, 'Medium', GRAY, 'center');
     }
 
     // Wind: direction pointer, speed, and gusts in parentheses.
-    $axisLabel('m/s', $base + 96);
+    $axisLabel('m/s', $bottom + 198);
     foreach ($cols as $i => $x) {
         $point = $points[$i];
-        $canvas->pointer($x, $base + 96, 18, $point['dir']);
+        $canvas->pointer($x, $bottom + 198, 18, $point['dir']);
         $speed = (string) (int) round($point['wind']);
         $gust = $point['gust'] === null ? '' : ' (' . (int) round((float) $point['gust']) . ')';
         $w = $canvas->textWidth($speed, 30, 'Bold') + $canvas->textWidth($gust, 24, 'Medium');
         $tx = max($x0 - 4, min($x1 + 10 - $w, $x - $w / 2));
-        $canvas->text($speed, $tx, $base + 146, 30, 'Bold');
+        $canvas->text($speed, $tx, $bottom + 244, 30, 'Bold');
         if ($gust !== '') {
-            $canvas->text($gust, $tx + $canvas->textWidth($speed, 30, 'Bold'), $base + 146, 24, 'Medium', GRAY);
+            $canvas->text($gust, $tx + $canvas->textWidth($speed, 30, 'Bold'), $bottom + 244, 24, 'Medium', GRAY);
         }
     }
 }

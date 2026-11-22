@@ -54,11 +54,14 @@ function render_hours(array $model, array $request, array $config): string
         $canvas->text($hour['temp'], $tempX, $cy - 16, 52, 'Bold', INK, 'right');
         $canvas->text(t('føles ') . $hour['feels'], $tempX, $cy + 28, 26, 'Medium', GRAY, 'right');
 
-        // Dry hours are printed faintly so the wet ones stand out.
-        $wet = $hour['mmRaw'] >= 0.05;
-        $canvas->text($hour['mm'], $rainX, $cy - 16, 42, $wet ? 'Bold' : 'Medium', $wet ? INK : GRAY, 'right');
-        if ($hour['pop'] !== '') {
-            $canvas->text($hour['pop'], $rainX, $cy + 28, 26, 'Medium', GRAY, 'right');
+        // Dry hours get a quiet dash, so the wet ones stand out.
+        if ($hour['mmRaw'] >= 0.05) {
+            $canvas->text($hour['mm'], $rainX, $cy - 16, 42, 'Bold', INK, 'right');
+            if ($hour['pop'] !== '') {
+                $canvas->text($hour['pop'], $rainX, $cy + 28, 26, 'Medium', GRAY, 'right');
+            }
+        } else {
+            $canvas->text('–', $rainX, $cy, 42, 'Medium', FAINT, 'right');
         }
 
         $canvas->pointer($windX - 20, $cy, 20, $hour['dir']);
@@ -69,17 +72,31 @@ function render_hours(array $model, array $request, array $config): string
         $y += $rowH;
         $last = $i === count($rows) - 1;
         $canvas->rect(LEFT, $y - 2, CONTENT, $last ? 3 : 2, $last ? INK : LINE);
+
+        // Sunrise or sunset before the next row: say so on the line between them.
+        $sun = date_sun_info($hour['t'], $config['lat'], $config['lon']);
+        foreach (['sunrise' => 'sol opp ', 'sunset' => 'sol ned '] as $key => $text) {
+            if (!$last && is_int($sun[$key]) && $sun[$key] >= $hour['t'] && $sun[$key] < $hour['t'] + 3600) {
+                $label = t($text) . date('H:i', $sun[$key]);
+                $w = $canvas->textWidth($label, 24, 'Bold');
+                $canvas->rect(LEFT, $y - 3, CONTENT, 4, INK);
+                $canvas->rect(LEFT + 150, $y - 18, $w + 28, 34, INK);
+                $canvas->text($label, LEFT + 164, $y - 1, 24, 'Bold', PAPER);
+            }
+        }
     }
 
     // Page marker, and how to get to the other page.
-    if ($pages > 1) {
+    // With the touch lock on there is no way to turn the page, so the marker
+    // is left out unless the owner has asked to keep it.
+    if ($pages > 1 && (!touch_locked() || $config['lock_page_dots'])) {
         $py = $top + 41 + HOURS_PER_PAGE * $rowH + 28;
         $hint = match (true) {
             $page === 0          => t('Sveip opp for de neste timene'),
             $page === $pages - 1 => t('Sveip ned for de forrige timene'),
             default              => t('Sveip opp eller ned for flere timer'),
         };
-        if ($request['touch']) {
+        if ($request['touch'] && !touch_locked()) {
             $canvas->text($hint, LEFT, $py, 26, 'Medium', GRAY);
         }
         for ($dot = 0; $dot < $pages; $dot++) {

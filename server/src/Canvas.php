@@ -37,6 +37,10 @@ final class Canvas
     /** Typeface for all text: one entry of font_catalog(). Null = Inter from the fonts folder. */
     public static ?array $typeface = null;
     public static string $iconDir = '';
+    /** A small line printed at the very bottom of the finished picture; empty for none. */
+    public static string $stamp = '';
+
+    private bool $inverted = false;
 
     private \GdImage $im;
     private int $scale = 2;
@@ -76,6 +80,13 @@ final class Canvas
         $scale = $this->scale;
         $d = max(1, (int) round($r * 2 * $scale));
         imagefilledellipse($this->im, (int) round($cx * $scale), (int) round($cy * $scale), $d, $d, $this->color($gray));
+    }
+
+    /** Turns everything drawn so far into its negative: black paper, white ink. */
+    public function invert(): void
+    {
+        imagefilter($this->im, IMG_FILTER_NEGATE);
+        $this->inverted = !$this->inverted;
     }
 
     /** A filled bar with fully rounded ends; a circle when it is as wide as it is high. */
@@ -398,73 +409,167 @@ final class Canvas
     }
 
     /**
-     * An aircraft seen from above, centered on ($cx,$cy) and pointing along
-     * $track (degrees, 0 = up/north). $size is half its length. $kind picks
-     * the silhouette:
-     *
-     *   jet2     airliner with an engine under each wing (the default)
-     *   jet4     big airliner with two engines under each wing
-     *   tailjet  jet with its engines beside the tail (business and regional jets)
-     *   prop2    straight-winged plane with a propeller on each wing
-     *   prop4    the same with two propellers on each wing
-     *   small    light plane with one propeller on the nose
-     *   fighter  delta-winged military jet
+     * An aircraft seen from above, pointing the way it flies. $size is half
+     * its length, $track the direction (0 = north, clockwise). $kind is one
+     * of the keys of AIRCRAFT: families of real aircraft, each in its true
+     * proportions (wingspan to length, where the wing sits, where the
+     * engines are).
      */
-    public function plane(float $cx, float $cy, float $size, float $track, int $gray = INK, string $kind = 'jet2'): void
+    public function plane(float $cx, float $cy, float $size, float $track, int $gray = INK, string $kind = 'a320'): void
     {
-        // Each shape is the right half of the aircraft, nose (y = -1) to tail
-        // (y = 1); the left half is its mirror image. "body" is the outline;
-        // "parts" are boxes [x1, y1, x2, y2] for engines and propellers.
-        $swept = [[0, -1], [0.1, -0.86], [0.14, -0.6], [0.14, -0.22], [1, 0.34], [1, 0.52], [0.14, 0.2], [0.11, 0.66], [0.4, 0.88], [0.4, 1.0], [0.06, 0.92], [0, 1.0]];
-        $straight = [[0, -1], [0.1, -0.86], [0.13, -0.6], [0.13, -0.24], [1, -0.16], [1, 0.04], [0.13, 0.1], [0.1, 0.7], [0.4, 0.76], [0.4, 0.92], [0.06, 0.92], [0, 1.0]];
-        $shapes = [
-            'jet2'    => ['body' => $swept, 'parts' => [[0.34, -0.3, 0.5, 0.06]]],
-            'jet4'    => ['body' => $swept, 'parts' => [[0.3, -0.34, 0.44, 0.0], [0.6, -0.16, 0.74, 0.18]]],
-            'tailjet' => [
-                'body'  => [[0, -1], [0.09, -0.84], [0.12, -0.5], [0.12, -0.02], [0.95, 0.44], [0.95, 0.58], [0.12, 0.3], [0.1, 0.74], [0.36, 0.9], [0.36, 1.0], [0.05, 0.94], [0, 1.0]],
-                'parts' => [[0.12, 0.36, 0.3, 0.7]],
-            ],
-            'prop2'   => ['body' => $straight, 'parts' => [[0.34, -0.42, 0.48, 0.02], [0.2, -0.47, 0.62, -0.41]]],
-            'prop4'   => ['body' => $straight, 'parts' => [[0.28, -0.42, 0.4, 0.02], [0.16, -0.47, 0.52, -0.41], [0.62, -0.4, 0.74, 0.02], [0.5, -0.45, 0.86, -0.39]]],
-            'small'   => [
-                'body'  => [[0, -0.92], [0.12, -0.8], [0.14, -0.5], [1, -0.46], [1, -0.18], [0.14, -0.12], [0.08, 0.66], [0.42, 0.7], [0.42, 0.9], [0.05, 0.9], [0, 1.0]],
-                'parts' => [[0.0, -1.0, 0.34, -0.92]],
-            ],
-            'fighter' => [
-                'body'  => [[0, -1], [0.07, -0.72], [0.12, -0.3], [0.86, 0.5], [0.86, 0.64], [0.18, 0.56], [0.5, 0.92], [0.5, 1.0], [0.1, 0.92], [0, 1.0]],
-                'parts' => [],
-            ],
-        ];
-        $shape = $shapes[$kind] ?? $shapes['jet2'];
-
-        $a = deg2rad($track);
-        $place = function (array $points) use ($cx, $cy, $size, $a): array {
-            $out = [];
-            foreach ($points as [$x, $y]) {
-                $out[] = [$cx + ($x * cos($a) - $y * sin($a)) * $size, $cy + ($x * sin($a) + $y * cos($a)) * $size];
-            }
-            return $out;
-        };
-        $outline = $shape['body'];
-        foreach (array_reverse($shape['body']) as [$x, $y]) {
-            if ((float) $x !== 0.0) {
-                $outline[] = [-$x, $y];
-            }
+        [$pieces, $blades] = $this->planePieces($cx, $cy, $size, $track, $kind);
+        foreach ($pieces as $piece) {
+            $this->polygon($piece, $gray);
         }
-        $this->polygon($place($outline), $gray);
-        foreach ($shape['parts'] as [$x1, $y1, $x2, $y2]) {
-            $this->polygon($place([[$x1, $y1], [$x2, $y1], [$x2, $y2], [$x1, $y2]]), $gray);
-            $this->polygon($place([[-$x1, $y1], [-$x2, $y1], [-$x2, $y2], [-$x1, $y2]]), $gray);
+        foreach ($blades as $blade) {
+            $this->stroke($blade, max(3.5, $size * 0.2), $gray);
         }
     }
 
-    /** A helicopter seen from above: a body with crossed rotor blades. $size is half the rotor's width. */
-    public function rotor(float $cx, float $cy, float $size, int $gray = INK): void
+    /** A white edge around where plane() draws, to keep an aircraft clear of the map under it. */
+    public function planeEdge(float $cx, float $cy, float $size, float $track, string $kind): void
     {
-        $this->disc($cx, $cy, $size * 0.42, $gray);
-        $d = $size * 0.74;
-        $this->stroke([[$cx - $d, $cy - $d], [$cx + $d, $cy + $d]], max(3, $size * 0.16), $gray);
-        $this->stroke([[$cx - $d, $cy + $d], [$cx + $d, $cy - $d]], max(3, $size * 0.16), $gray);
+        [$pieces, $blades] = $this->planePieces($cx, $cy, $size, $track, $kind);
+        foreach ($pieces as $piece) {
+            $this->stroke(array_merge($piece, [$piece[0]]), 6, PAPER);
+        }
+        foreach ($blades as $blade) {
+            $this->stroke($blade, max(3.5, $size * 0.2) + 5, PAPER);
+        }
+    }
+
+    /** How far from its center plane() draws for $kind, as a multiple of $size: 1 or more. */
+    public static function planeReach(string $kind): float
+    {
+        $measurements = self::AIRCRAFT[$kind] ?? self::AIRCRAFT['a320'];
+        $reach = $measurements['blades'] ?? 1.0;
+        foreach (self::aircraftHalf($measurements) as $outline) {
+            foreach ($outline as [$x, $y]) {
+                $reach = max($reach, hypot($x, $y));
+            }
+        }
+        return $reach;
+    }
+
+    // Measurements of each aircraft family. The half length is 1 (nose at
+    // y = -1, tail at y = 1) and x is measured from the centerline.
+    //   r        half the fuselage width
+    //   nose     how long the nose takes to reach full width
+    //   wing     [leading edge at the root, half span, leading edge at the tip, chord at the tip, trailing edge at the root]
+    //   kink     where the trailing edge bends, on swept wings
+    //   tail     the tailplane, as [leading edge at the root, half span, leading edge at the tip, chord at the tip]
+    //   taper    how much of its width the fuselage keeps at the tailplane (default 0.72)
+    //   engines  pods on the wing, each [center x, front, length, width]; with "prop", half the propeller's width
+    //   rear     pods beside the rear fuselage, as [front, length, width]
+    //   noseprop half the width of a propeller on the nose
+    //   body     an outline given directly, for shapes the measurements cannot describe
+    //   blades   the length of a helicopter's four rotor blades
+    private const AIRCRAFT = [
+        'a320'    => ['r' => 0.105, 'nose' => 0.2, 'wing' => [-0.28, 0.95, 0.2, 0.09, 0.2], 'kink' => [0.36, 0.17], 'tail' => [0.72, 0.36, 0.9, 0.07], 'engines' => [[0.31, -0.37, 0.3, 0.12]]],
+        'b737'    => ['r' => 0.095, 'nose' => 0.16, 'wing' => [-0.25, 0.91, 0.25, 0.08, 0.22], 'kink' => [0.33, 0.2], 'tail' => [0.72, 0.37, 0.9, 0.07], 'engines' => [[0.25, -0.4, 0.3, 0.11]]],
+        'wide2'   => ['r' => 0.09, 'nose' => 0.15, 'wing' => [-0.3, 0.97, 0.3, 0.05, 0.17], 'kink' => [0.38, 0.14], 'tail' => [0.74, 0.33, 0.92, 0.06], 'engines' => [[0.3, -0.42, 0.32, 0.13]]],
+        'wide4'   => ['r' => 0.085, 'nose' => 0.15, 'wing' => [-0.34, 0.9, 0.34, 0.08, 0.2], 'kink' => [0.36, 0.17], 'tail' => [0.74, 0.34, 0.93, 0.06], 'engines' => [[0.3, -0.42, 0.3, 0.1], [0.57, -0.2, 0.3, 0.1]]],
+        'ejet'    => ['r' => 0.085, 'nose' => 0.18, 'wing' => [-0.2, 0.8, 0.2, 0.08, 0.18], 'kink' => [0.3, 0.15], 'tail' => [0.72, 0.33, 0.9, 0.07], 'engines' => [[0.26, -0.32, 0.28, 0.11]]],
+        'rearjet' => ['r' => 0.075, 'nose' => 0.16, 'wing' => [-0.02, 0.69, 0.3, 0.08, 0.26], 'tail' => [0.82, 0.3, 0.93, 0.06], 'rear' => [0.44, 0.28, 0.12]],
+        'bizjet'  => ['r' => 0.09, 'nose' => 0.22, 'wing' => [-0.06, 0.95, 0.2, 0.09, 0.22], 'tail' => [0.8, 0.36, 0.9, 0.08], 'rear' => [0.36, 0.28, 0.13]],
+        'atr'     => ['r' => 0.105, 'nose' => 0.18, 'wing' => [-0.2, 1.0, -0.15, 0.08, -0.02], 'tail' => [0.76, 0.27, 0.86, 0.07], 'engines' => [[0.32, -0.38, 0.44, 0.11]], 'prop' => 0.15],
+        'dash8'   => ['r' => 0.082, 'nose' => 0.16, 'wing' => [-0.12, 0.87, -0.08, 0.06, 0.02], 'tail' => [0.8, 0.26, 0.88, 0.06], 'engines' => [[0.245, -0.32, 0.56, 0.09]], 'prop' => 0.14],
+        'kingair' => ['r' => 0.1, 'nose' => 0.24, 'wing' => [-0.2, 1.2, -0.1, 0.09, 0.08], 'tail' => [0.78, 0.42, 0.88, 0.08], 'engines' => [[0.36, -0.44, 0.5, 0.12]], 'prop' => 0.17],
+        'c130'    => ['r' => 0.14, 'nose' => 0.16, 'wing' => [-0.3, 1.36, -0.22, 0.12, -0.02], 'tail' => [0.7, 0.55, 0.8, 0.12], 'engines' => [[0.38, -0.48, 0.44, 0.1], [0.77, -0.44, 0.4, 0.1]], 'prop' => 0.17],
+        'cessna'  => ['r' => 0.13, 'nose' => 0.2, 'wing' => [-0.5, 1.33, -0.47, 0.27, -0.17], 'taper' => 0.45, 'tail' => [0.7, 0.45, 0.72, 0.2], 'noseprop' => 0.34],
+        'fighter' => ['body' => [[0, -1], [0.04, -0.9], [0.08, -0.6], [0.15, -0.36], [0.17, -0.14], [0.68, 0.3], [0.68, 0.42], [0.2, 0.5], [0.2, 0.6], [0.5, 0.85], [0.5, 0.98], [0.14, 0.9], [0.1, 1], [0, 0.95]]],
+        'heli'    => ['body' => [[0, -0.62], [0.16, -0.54], [0.25, -0.34], [0.25, -0.02], [0.16, 0.18], [0.08, 0.28], [0.065, 0.8], [0.28, 0.82], [0.28, 0.95], [0, 1]], 'blades' => 1.05],
+    ];
+
+    /**
+     * The right half of an aircraft as outlines: the body first, then its
+     * engines and propellers. The left half is the mirror image.
+     *
+     * @return list<list<array{float, float}>>
+     */
+    private static function aircraftHalf(array $m): array
+    {
+        if (isset($m['body'])) {
+            return [$m['body']];
+        }
+        $r = $m['r'];
+        [$wingFront, $span, $tipFront, $tipChord, $wingBack] = $m['wing'];
+        [$tailFront, $tailSpan, $tailTipFront, $tailTipChord] = $m['tail'];
+        $body = [[0, -1], [$r * 0.45, -1 + $m['nose'] * 0.12], [$r * 0.82, -1 + $m['nose'] * 0.45], [$r, -1 + $m['nose']], [$r, $wingFront]];
+        array_push($body, [$span * 0.985, $tipFront], [$span, $tipFront + 0.025], [$span, $tipFront + $tipChord]);
+        if (isset($m['kink'])) {
+            $body[] = $m['kink'];
+        }
+        $tailBack = min(0.975, $tailTipFront + $tailTipChord + 0.01);
+        array_push(
+            $body,
+            [$r, $wingBack],
+            [$r, $tailFront - 0.14],
+            [$r * ($m['taper'] ?? 0.72), $tailFront],
+            [$tailSpan, $tailTipFront],
+            [$tailSpan, $tailTipFront + $tailTipChord],
+            [$r * 0.6, $tailBack],
+            [$r * 0.3, 0.99],
+            [0, 1]
+        );
+
+        $half = [$body];
+        foreach ($m['engines'] ?? [] as [$x, $front, $length, $width]) {
+            $half[] = [[$x - $width / 2, $front + 0.04], [$x - $width / 4, $front], [$x + $width / 4, $front], [$x + $width / 2, $front + 0.04], [$x + $width / 2, $front + $length], [$x - $width / 2, $front + $length]];
+            if (isset($m['prop'])) {
+                $half[] = [[$x - $m['prop'], $front - 0.055], [$x + $m['prop'], $front - 0.055], [$x + $m['prop'], $front - 0.012], [$x - $m['prop'], $front - 0.012]];
+            }
+        }
+        if (isset($m['rear'])) {
+            [$front, $length, $width] = $m['rear'];
+            $half[] = [[$r, $front + 0.03], [$r + $width / 2, $front], [$r + $width, $front + 0.04], [$r + $width, $front + $length - 0.03], [$r + $width / 2, $front + $length], [$r, $front + $length - 0.02]];
+        }
+        if (isset($m['noseprop'])) {
+            $half[] = [[0, -1.04], [$m['noseprop'], -1.04], [$m['noseprop'], -0.975], [0, -0.975]];
+        }
+        return $half;
+    }
+
+    /**
+     * Where plane() draws, in pixels: the filled outlines, and a
+     * helicopter's rotor blades as lines.
+     *
+     * @return array{list<list<array{float, float}>>, list<list<array{float, float}>>}
+     */
+    private function planePieces(float $cx, float $cy, float $size, float $track, string $kind): array
+    {
+        $measurements = self::AIRCRAFT[$kind] ?? self::AIRCRAFT['a320'];
+        $angle = deg2rad($track);
+        $place = function (array $points) use ($cx, $cy, $size, $angle): array {
+            $placed = [];
+            foreach ($points as [$x, $y]) {
+                $placed[] = [$cx + ($x * cos($angle) - $y * sin($angle)) * $size, $cy + ($x * sin($angle) + $y * cos($angle)) * $size];
+            }
+            return $placed;
+        };
+
+        $pieces = [];
+        foreach (self::aircraftHalf($measurements) as $n => $outline) {
+            if ($n === 0) {
+                // The body: both halves as one outline.
+                foreach (array_reverse($outline) as [$x, $y]) {
+                    if ((float) $x !== 0.0) {
+                        $outline[] = [-$x, $y];
+                    }
+                }
+                $pieces[] = $place($outline);
+                continue;
+            }
+            $pieces[] = $place($outline);
+            $pieces[] = $place(array_map(fn(array $point) => [-$point[0], $point[1]], $outline));
+        }
+
+        $blades = [];
+        foreach (isset($measurements['blades']) ? [45, 135, 225, 315] : [] as $degrees) {
+            $reach = $measurements['blades'];
+            $blades[] = $place([[0, -0.2], [sin(deg2rad($degrees)) * $reach, -0.2 - cos(deg2rad($degrees)) * $reach]]);
+        }
+        return [$pieces, $blades];
     }
 
     /** A four-pointed star with a small companion: the mark for the aurora notice. */
@@ -520,33 +625,13 @@ final class Canvas
         ], INK);
     }
 
-    /** Moon phase: white is the lit part. $f is 0 at new moon and 0.5 at full moon. */
-    public function moon(float $cx, float $cy, float $r, float $f): void
+    /**
+     * Moon phase as a flat drawing: $lit is the part the sun shines on, $dark
+     * the rest of the disc. $f is 0 at new moon and 0.5 at full moon.
+     */
+    public function moon(float $cx, float $cy, float $r, float $f, int $lit = PAPER, int $dark = INK): void
     {
-        // A picture of the real moon in this phase, when the pictures are installed.
-        $frame = ((int) round($f * 32)) % 32;
-        $file = sprintf('%s/moon/%02d.png', self::$iconDir, $frame);
-        $picture = is_file($file) ? @imagecreatefrompng($file) : false;
-        if ($picture !== false) {
-            $scale = $this->scale;
-            imagealphablending($this->im, true);
-            imagecopyresampled(
-                $this->im,
-                $picture,
-                (int) round(($cx - $r) * $scale),
-                (int) round(($cy - $r) * $scale),
-                0,
-                0,
-                (int) round(2 * $r * $scale),
-                (int) round(2 * $r * $scale),
-                imagesx($picture),
-                imagesy($picture)
-            );
-            return;
-        }
-
-        // Otherwise a plain black-and-white drawing.
-        $this->disc($cx, $cy, $r, INK);
+        $this->disc($cx, $cy, $r, $dark);
         $inner = $r - 2.5;
         $waxing = $f < 0.5;
         $k = cos(2 * M_PI * ($waxing ? $f : 1 - $f));     // 1 = none lit, -1 = all lit
@@ -556,7 +641,7 @@ final class Canvas
             // Waxing moons are lit on the right, waning moons on the left.
             [$x1, $x2] = $waxing ? [$edge, $w] : [-$w, -$edge];
             if ($x2 - $x1 > 0.3) {
-                $this->rect($cx + $x1, $cy + $y, $x2 - $x1, 0.5, PAPER);
+                $this->rect($cx + $x1, $cy + $y, $x2 - $x1, 0.5, $lit);
             }
         }
     }
@@ -584,6 +669,9 @@ final class Canvas
     /** Scales down and encodes as an 8-bit grayscale PNG (no alpha), as eips expects. */
     public function png(): string
     {
+        if (self::$stamp !== '') {
+            $this->text(self::$stamp, $this->w / 2, $this->h - 19, 20, 'Medium', $this->inverted ? 150 : GRAY, 'center');
+        }
         $out = imagecreatetruecolor($this->w, $this->h);
         imagecopyresampled($out, $this->im, 0, 0, 0, 0, $this->w, $this->h, $this->w * $this->scale, $this->h * $this->scale);
         $raw = '';

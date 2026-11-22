@@ -52,9 +52,11 @@ function render_request(array $config, array $query): string
     $request = parse_request($query, $config['default_view']);
     active_tabs($config['tabs']);
     flight_button((bool) $config['flights']);
+    touch_locked((bool) $config['touch_lock']);
     Canvas::$iconSet = $config['icon_set'];
     Canvas::$iconDir = $config['icon_dir'];
     Canvas::$typeface = $config['fonts'][$config['font']] ?? null;
+    Canvas::$stamp = in_array($request['view'], ['fonts', 'icons'], true) ? '' : version_stamp($config);
 
     if ($request['view'] === 'closing') {
         return render_closing($request, $config);
@@ -79,7 +81,8 @@ function render_request(array $config, array $query): string
     $model = build_model($forecast['data'], $forecast['fetched'], $config);
     // The offline screen is stored on the Kindle and shown later, so it gets
     // no alert. Only "Nå" shows the radar strip.
-    $model['alert'] = $request['view'] === 'offline' ? null : build_alert(load_alerts($config));
+    $model['alerts'] = $request['view'] === 'offline' ? [] : build_alerts(load_alerts($config));
+    $model['alert'] = $model['alerts'][0] ?? null;
     $model['nowcast'] = $request['view'] === 'now' ? build_nowcast(load_nowcast($config)) : null;
     // The aurora notice is shown on "Nå". It is fetched last: it matters least if it fails.
     $model['aurora'] = ($request['view'] === 'now' && $config['aurora'])
@@ -90,6 +93,44 @@ function render_request(array $config, array $query): string
     return (SCREENS[$request['view']])($model, $request, $config);
 }
 
+/**
+ * The line at the bottom of every screen: the version of the script the
+ * Kindle runs, as it last reported it, or the server's own version when
+ * no Kindle has been in touch yet.
+ */
+function version_stamp(array $config): string
+{
+    $onKindle = kindle_version($config);
+    return $onKindle !== '' ? 'Kindle ' . $onKindle : t('Server ') . APP_VERSION;
+}
+
+/**
+ * How many weather alerts are in force. The Kindle asks with its settings,
+ * so it knows whether a tap on the alert banner has anything to open.
+ */
+function alert_count(array $config): int
+{
+    if ($config['lat'] === null || $config['lon'] === null) {
+        return 0;
+    }
+    return min(9, count(build_alerts(load_alerts($config))));
+}
+
+/**
+ * How many aircraft the flight screen would show right now, or null when
+ * the positions could not be fetched. The Kindle asks with its settings
+ * while it rotates through the tabs, so it can skip an empty flight screen.
+ */
+function flight_count(array $config): ?int
+{
+    if ($config['lat'] === null || $config['lon'] === null) {
+        return null;
+    }
+    $config['flight_radius'] = chosen_radius(flight_state($config), (int) $config['flight_radius']);
+    $aircraft = load_aircraft($config);
+    return $aircraft === null ? null : count($aircraft);
+}
+
 /** Handles one request for the flight screen (flights.php) and returns the PNG. */
 function render_flight_request(array $config, array $query): string
 {
@@ -97,13 +138,24 @@ function render_flight_request(array $config, array $query): string
     Canvas::$iconSet = $config['icon_set'];
     Canvas::$iconDir = $config['icon_dir'];
     Canvas::$typeface = $config['fonts'][$config['font']] ?? null;
+    Canvas::$stamp = version_stamp($config);
     if ($config['lat'] === null || $config['lon'] === null) {
         return render_setup($request, $config);
     }
 
+    touch_locked((bool) $config['touch_lock']);
     $tap = preg_match('/^(\d{1,4}),(\d{1,4})$/', (string) ($query['tap'] ?? ''), $match) ? [(int) $match[1], (int) $match[2]] : null;
-    $aircraft = load_aircraft($config);
     $state = flight_state($config);
+    $defaultRadius = (int) $config['flight_radius'];
+    $canChoose = $request['touch'] && !touch_locked();
+    $newRadius = $canChoose ? tapped_radius($tap, $defaultRadius) : null;
+    if ($newRadius !== null) {
+        $tap = null;                     // the tap chose a range, not an aircraft
+    }
+    $config['flight_radius_default'] = $defaultRadius;
+    $config['flight_radius'] = $newRadius ?? chosen_radius($state, $defaultRadius);
+
+    $aircraft = load_aircraft($config);
     [$index, $tapped] = $aircraft ? select_aircraft($aircraft, $state, $tap, ($query['open'] ?? '') === '1') : [0, false];
     $route = $aircraft ? load_route($config, $aircraft[$index]) : null;
 
@@ -111,7 +163,12 @@ function render_flight_request(array $config, array $query): string
     $trail = $aircraft ? ($tracks[$aircraft[$index]['id']] ?? []) : [];
 
     [$png, $drawn] = render_flights($aircraft, $index, $tapped, $route, $request, $config, $trail);
-    flight_state($config, ['selected' => $tapped ? $aircraft[$index]['id'] : '', 'drawn' => $drawn]);
+    flight_state($config, [
+        'selected'       => $tapped ? $aircraft[$index]['id'] : '',
+        'drawn'          => $drawn,
+        'radius'         => $config['flight_radius'],
+        'radius_default' => $defaultRadius,
+    ]);
     return $png;
 }
 

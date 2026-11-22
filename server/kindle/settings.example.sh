@@ -13,10 +13,13 @@ SERVER_URL="https://example.com/weather/"
 # Uncomment and change any of these. The defaults are shown.
 #INTERVAL_MIN=10            # minutes between refreshes
 #QUIET_START=0              # quiet hours start (24-hour clock) ...
-#QUIET_END=6                # ... and end; same number twice = off
+#QUIET_END=7                # ... and end; same number twice = off
 #FULL_REFRESH_EVERY=6       # flash the screen every Nth refresh
 #ROTATE=0                   # 1 = show the next tab at every refresh
 #ROTATE_FLIGHTS=0           # 1 = the flight screen takes a turn in the rotation too
+#LOG_UPLOAD=1               # 0 = never send the log to the server
+#TOUCH_LOCK=0               # 1 = only the close button reacts to touch
+#ROTATE_MIN=0               # minutes between tab changes while rotating; 0 = at every refresh
 #LIGHT_CONTROL=1            # 1 = this script sets the front light
 #LIGHT_LEVEL=0              # 0 = light always off (saves the most battery); 1-24 = on ...
 #LIGHT_CHARGING=10          # light level while charging, all day except quiet hours; 0 = no difference

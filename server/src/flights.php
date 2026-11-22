@@ -44,14 +44,20 @@ const AIRCRAFT_TYPES = [
 // Type codes => which silhouette to draw (see Canvas::plane). Types not
 // listed are guessed from their size class, speed and altitude.
 const AIRCRAFT_SHAPES = [
-    'jet4'    => ['A388', 'A342', 'A343', 'A345', 'A346', 'B741', 'B742', 'B744', 'B748', 'IL76', 'C17', 'A124', 'B52', 'E3TF', 'K35R'],
-    'tailjet' => ['CRJ2', 'CRJ7', 'CRJ9', 'CRJX', 'E135', 'E145', 'E35L', 'E50P', 'E55P', 'C25A', 'C25B', 'C25C', 'C510', 'C525', 'C56X',
-                  'C680', 'C68A', 'C700', 'C750', 'CL30', 'CL35', 'CL60', 'GL5T', 'GLEX', 'GLF4', 'GLF5', 'GLF6', 'G280', 'F2TH', 'F900',
-                  'FA7X', 'FA8X', 'LJ35', 'LJ45', 'LJ60', 'PC24', 'H25B', 'MD82', 'MD83', 'B712', 'F100', 'F70'],
-    'prop2'   => ['DH8A', 'DH8B', 'DH8C', 'DH8D', 'AT43', 'AT45', 'AT46', 'AT72', 'AT75', 'AT76', 'SF34', 'SB20', 'B350', 'BE20', 'BE9L',
-                  'DHC6', 'D228', 'JS32', 'JS41', 'F50', 'DA42', 'P68', 'PA34', 'BE58', 'C295', 'CN35'],
-    'prop4'   => ['C130', 'C30J', 'A400', 'P3', 'DHC7'],
-    'small'   => ['C150', 'C152', 'C172', 'C182', 'C206', 'C208', 'P28A', 'P28B', 'P28R', 'PA18', 'PA28', 'DA20', 'DA40', 'SR20', 'SR22',
+    'a320'    => ['A318', 'A319', 'A320', 'A321', 'A19N', 'A20N', 'A21N'],
+    'b737'    => ['B733', 'B734', 'B735', 'B736', 'B737', 'B738', 'B739', 'B37M', 'B38M', 'B39M', 'B3XM', 'B752', 'B753'],
+    'wide2'   => ['A306', 'A310', 'A332', 'A333', 'A338', 'A339', 'A359', 'A35K', 'B762', 'B763', 'B764', 'B772', 'B773', 'B77L', 'B77W',
+                  'B788', 'B789', 'B78X'],
+    'wide4'   => ['A388', 'A342', 'A343', 'A345', 'A346', 'B741', 'B742', 'B744', 'B748', 'IL76', 'C17', 'A124', 'B52', 'E3TF', 'K35R'],
+    'ejet'    => ['E170', 'E175', 'E75L', 'E75S', 'E190', 'E195', 'E290', 'E295', 'BCS1', 'BCS3', 'SU95'],
+    'rearjet' => ['CRJ2', 'CRJ7', 'CRJ9', 'CRJX', 'E135', 'E145', 'MD82', 'MD83', 'B712', 'F100', 'F70'],
+    'bizjet'  => ['E35L', 'E50P', 'E55P', 'C25A', 'C25B', 'C25C', 'C510', 'C525', 'C56X', 'C680', 'C68A', 'C700', 'C750', 'CL30', 'CL35',
+                  'CL60', 'GL5T', 'GLEX', 'GLF4', 'GLF5', 'GLF6', 'G280', 'F2TH', 'F900', 'FA7X', 'FA8X', 'LJ35', 'LJ45', 'LJ60', 'PC24', 'H25B'],
+    'atr'     => ['AT43', 'AT45', 'AT46', 'AT72', 'AT75', 'AT76', 'SF34', 'SB20', 'F50', 'C295', 'CN35', 'DHC6', 'D228', 'JS41'],
+    'dash8'   => ['DH8A', 'DH8B', 'DH8C', 'DH8D'],
+    'kingair' => ['B350', 'BE20', 'BE9L', 'JS32', 'DA42', 'P68', 'PA34', 'BE58'],
+    'c130'    => ['C130', 'C30J', 'A400', 'P3', 'DHC7'],
+    'cessna'  => ['C150', 'C152', 'C172', 'C182', 'C206', 'C208', 'P28A', 'P28B', 'P28R', 'PA18', 'PA28', 'DA20', 'DA40', 'SR20', 'SR22',
                   'PC12', 'TBM7', 'TBM8', 'TBM9', 'M20P', 'AA5', 'DR40', 'RV7', 'RV8', 'GLID', 'ULAC'],
     'fighter' => ['F16', 'F35', 'F18', 'F15', 'EUFI', 'RFAL', 'GRIF', 'SB39', 'HAWK'],
     'heli'    => ['EC20', 'EC30', 'EC35', 'EC45', 'H145', 'EC55', 'EC75', 'EC25', 'AS32', 'AS50', 'AS55', 'AS65', 'A109', 'A139', 'A169',
@@ -59,7 +65,18 @@ const AIRCRAFT_SHAPES = [
 ];
 
 // How large each silhouette is drawn on the map, as half its length in pixels.
-const AIRCRAFT_SIZES = ['jet4' => 26, 'jet2' => 22, 'tailjet' => 19, 'prop4' => 24, 'prop2' => 20, 'small' => 16, 'fighter' => 18, 'heli' => 20];
+const FLIGHT_RADIUS_CHOICES = [25, 50, 100, 200];   // km
+const RADIUS_BUTTONS_TOP = 258;
+const RADIUS_BUTTON_WIDTH = 124;
+const RADIUS_BUTTON_HEIGHT = 52;
+const RADIUS_BUTTON_GAP = 10;
+
+// Half the length of each silhouette on the map, in pixels: true to the real
+// sizes, except that the smallest are kept large enough to see.
+const AIRCRAFT_SIZES = [
+    'a320' => 22, 'b737' => 22, 'wide2' => 30, 'wide4' => 32, 'ejet' => 20, 'rearjet' => 20, 'bizjet' => 16,
+    'atr' => 18, 'dash8' => 20, 'kingair' => 15, 'c130' => 19, 'cessna' => 13, 'fighter' => 16, 'heli' => 15,
+];
 
 /**
  * Which silhouette suits an aircraft: from its type code when it is a known
@@ -76,9 +93,10 @@ function aircraft_shape(string $code, string $category, float $kmh, float $meter
     return match (true) {
         $category === 'A7'                => 'heli',
         $category === 'A6'                => 'fighter',
-        in_array($category, ['A1', 'B1', 'B4'], true) => 'small',
-        $category === 'A2'                => ($kmh > 550 || $meters > 8500) ? 'tailjet' : 'prop2',
-        default                           => 'jet2',
+        in_array($category, ['A1', 'B1', 'B4'], true) => 'cessna',
+        $category === 'A2'                => ($kmh > 550 || $meters > 8500) ? 'bizjet' : 'kingair',
+        $category === 'A5'                => 'wide2',
+        default                           => 'a320',
     };
 }
 
@@ -360,7 +378,11 @@ function airline_name(array $config, array $aircraft, ?array $route): string
  */
 function flight_times(float $flownKm, float $leftKm, string $shape): array
 {
-    $cruise = in_array($shape, ['prop2', 'prop4'], true) ? 520 : ($shape === 'small' ? 200 : 820);   // km/h
+    $cruise = match (true) {                                                 // km/h
+        in_array($shape, ['atr', 'dash8', 'kingair', 'c130'], true) => 520,
+        $shape === 'cessna' => 200,
+        default             => 820,
+    };
     $words = function (float $km) use ($cruise): string {
         $minutes = $km / $cruise * 60 + 8;
         $minutes = (int) ($minutes > 25 ? round($minutes / 5) * 5 : round($minutes));
@@ -490,6 +512,56 @@ function flight_state(array $config, ?array $save = null): array
     }
     $state = json_decode(read_file($file), true);
     return is_array($state) ? $state + ['selected' => '', 'drawn' => []] : ['selected' => '', 'drawn' => []];
+}
+
+/**
+ * The ranges offered on the flight screen, in km, smallest first: a fixed
+ * set, plus the range from the settings when it is not one of them.
+ */
+function flight_radius_choices(int $default): array
+{
+    $choices = array_unique(array_merge(FLIGHT_RADIUS_CHOICES, [$default]));
+    sort($choices);
+    return $choices;
+}
+
+/**
+ * Where the range buttons sit, to the right of the map: km => [left, top, width, height].
+ */
+function flight_radius_buttons(int $default): array
+{
+    $buttons = [];
+    foreach (flight_radius_choices($default) as $i => $km) {
+        $buttons[$km] = [RIGHT - RADIUS_BUTTON_WIDTH, RADIUS_BUTTONS_TOP + $i * (RADIUS_BUTTON_HEIGHT + RADIUS_BUTTON_GAP), RADIUS_BUTTON_WIDTH, RADIUS_BUTTON_HEIGHT];
+    }
+    return $buttons;
+}
+
+/** The range button under a tap, as km, or null when the tap is somewhere else. */
+function tapped_radius(?array $tap, int $default): ?int
+{
+    if ($tap === null) {
+        return null;
+    }
+    foreach (flight_radius_buttons($default) as $km => [$left, $top, $width, $height]) {
+        $inside = $tap[0] >= $left - RADIUS_BUTTON_GAP && $tap[0] <= $left + $width + RADIUS_BUTTON_GAP
+            && $tap[1] >= $top - RADIUS_BUTTON_GAP / 2 && $tap[1] < $top + $height + RADIUS_BUTTON_GAP / 2;
+        if ($inside) {
+            return $km;
+        }
+    }
+    return null;
+}
+
+/**
+ * The range the flight screen shows: the one chosen on the screen, until
+ * the range in the settings is changed, which starts over from that one.
+ */
+function chosen_radius(array $state, int $default): int
+{
+    $chosen = (int) ($state['radius'] ?? 0);
+    $stillValid = (int) ($state['radius_default'] ?? 0) === $default && in_array($chosen, flight_radius_choices($default), true);
+    return $stillValid ? $chosen : $default;
 }
 
 /**

@@ -30,36 +30,36 @@ function render_big(array $model, array $request, array $config): string
     $size = $canvas->fit($model['temp'], 520, 'Bold', CONTENT);
     $canvas->text($model['temp'], $mid, 622, $size, 'Bold', INK, 'center');
     $sub = $model['feels'] . ' · ' . $model['range'];
-    $canvas->text($sub, $mid, 880, $canvas->fit($sub, 48, 'Medium', CONTENT), 'Medium', GRAY, 'center');
+    $canvas->text($sub, $mid, 896, $canvas->fit($sub, 48, 'Medium', CONTENT), 'Medium', GRAY, 'center');
 
     // An alert (or low battery) takes the place of today's hint.
     $banner = $model['alert'] ?? low_battery_banner($request['batt']);
     if ($banner !== null) {
-        draw_alert($canvas, $banner, 918, 62);
+        draw_alert($canvas, $banner, 940, 62);
     } elseif ($model['hint'] !== '') {
-        $canvas->text($model['hint'], $mid, 948, $canvas->fit($model['hint'], 42, 'Bold', CONTENT), 'Bold', INK, 'center');
+        $canvas->text($model['hint'], $mid, 972, $canvas->fit($model['hint'], 42, 'Bold', CONTENT), 'Bold', INK, 'center');
     }
     if ($model['tomorrow'] !== '') {
-        $canvas->text($model['tomorrow'], $mid, 1012, $canvas->fit($model['tomorrow'], 36, 'Medium', CONTENT), 'Medium', GRAY, 'center');
+        $canvas->text($model['tomorrow'], $mid, 1038, $canvas->fit($model['tomorrow'], 36, 'Medium', CONTENT), 'Medium', GRAY, 'center');
     }
 
-    $canvas->rect(LEFT, 1060, CONTENT, 3, INK);
-    $canvas->rect(LEFT, 1207, CONTENT, 3, INK);
+    $canvas->rect(LEFT, 1098, CONTENT, 3, INK);
+    $canvas->rect(LEFT, 1245, CONTENT, 3, INK);
     $colW = CONTENT / 4;
     $cells = [[t('Vind'), $model['wind']], [t('Nedbør i dag'), $model['rain']], [t('Sol opp'), $model['sunrise']], [t('Sol ned'), $model['sunset']]];
     foreach ($cells as $i => [$label, $value]) {
         $x = LEFT + $i * $colW;
         if ($i > 0) {
-            $canvas->rect($x, 1085, 2, 100, LINE);
+            $canvas->rect($x, 1123, 2, 100, LINE);
             $x += 28;
         }
-        $canvas->text($label, $x, 1103, 30, 'Medium', GRAY);
+        $canvas->text($label, $x, 1141, 30, 'Medium', GRAY);
         $room = LEFT + ($i + 1) * $colW - $x - 14;
         if ($i === 0) {
-            $canvas->pointer(LEFT + $colW - 14 - 32, 1146, 30, $model['windDir']);
-            $room -= 78;
+            // The pointer sits by the label, so the value gets the cell's full width like the others.
+            $canvas->pointer($x + $canvas->textWidth($label, 30, 'Medium') + 34, 1141, 20, $model['windDir']);
         }
-        $canvas->text($value, $x, 1156, $canvas->fit($value, 46, 'Bold', $room), 'Bold');
+        $canvas->text($value, $x, 1194, $canvas->fit($value, 46, 'Bold', $room), 'Bold');
     }
 
     draw_footer($canvas, $model['updated'], $request['touch'], 'big', $model['stale']);

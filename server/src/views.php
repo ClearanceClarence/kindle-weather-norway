@@ -35,7 +35,21 @@ const SCREENS = [
     'hours'   => 'render_hours',
     'night'   => 'render_night',
     'offline' => 'render_offline',
+    'alert'   => 'render_alert',
 ];
+
+/**
+ * Whether the touch lock is on: only the close button works, so the tab bar
+ * and the other things to tap are not drawn. Give a value to set it.
+ */
+function touch_locked(?bool $locked = null): bool
+{
+    static $on = false;
+    if ($locked !== null) {
+        $on = $locked;
+    }
+    return $on;
+}
 
 /**
  * Whether the weather screens show the button that opens the flight screen.

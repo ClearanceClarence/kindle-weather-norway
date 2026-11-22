@@ -17,5 +17,8 @@ function render_error(array $request, array $config): string
     $canvas->text(t('Ingen værdata'), $mid, 830, 84, 'Bold', INK, 'center');
     $canvas->text(t('Serveren får ikke kontakt med'), $mid, 945, 42, 'Medium', GRAY, 'center');
     $canvas->text(t('Meteorologisk institutt.'), $mid, 1002, 42, 'Medium', GRAY, 'center');
+    $canvas->rect($mid - 60, 1068, 120, 3, LINE);
+    $canvas->text(t('Skjermen prøver igjen av seg selv'), $mid, 1124, 34, 'Bold', INK, 'center');
+    $canvas->text(t('Prøver igjen hvert ') . $request['interval'] . t('. minutt'), $mid, 1172, 34, 'Medium', GRAY, 'center');
     return $canvas->png();
 }

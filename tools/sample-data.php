@@ -88,21 +88,54 @@ function write_sample_data(array $config, bool $alert = false, bool $aurora = fa
     $save('nowcast', ['type' => 'Feature', 'properties' => ['timeseries' => $steps]]);
 
     // --- Alerts -------------------------------------------------------------
-    $features = [];
-    if ($alert) {
-        $features[] = [
-            'type' => 'Feature',
-            'when' => ['interval' => [gmdate('c', time() - 7200), gmdate('c', time() + 20 * 3600)]],
-            'properties' => [
-                'area'               => 'Telemark',
-                'awareness_level'    => '2; yellow; Moderate',
+    // Two alerts, each in Norwegian and English, the way MET sends them with ?lang=.
+    $samples = [
+        [
+            'interval' => [time() - 7200, time() + 20 * 3600],
+            'no' => [
+                'area'               => 'Telemark, Vestfold og Buskerud',
                 'eventAwarenessName' => 'Kraftige vindkast',
-                'riskMatrixColor'    => 'Yellow',
+                'description'        => 'Lokalt kraftige vindkast fra sørvest, 25–30 m/s. Vinden avtar søndag morgen.',
+                'instruction'        => 'Fest løse gjenstander. Vurder behov for forebyggende tiltak. Beregn ekstra tid til transport og kjøring.',
+                'consequences'       => 'Løse gjenstander kan blåse bort. Lokale strømbrudd kan forekomme. Bruer kan bli stengt, og ferjer og fly kan bli innstilt.',
             ],
-        ];
+            'en' => [
+                'area'               => 'Telemark, Vestfold and Buskerud',
+                'eventAwarenessName' => 'Strong wind gusts',
+                'description'        => 'Locally strong gusts from the southwest, 25–30 m/s. The wind eases on Sunday morning.',
+                'instruction'        => 'Secure loose objects. Consider preventive measures. Allow extra time for transport and driving.',
+                'consequences'       => 'Loose objects may blow away. Local power cuts may occur. Bridges may close, and ferries and flights may be cancelled.',
+            ],
+        ],
+        [
+            'interval' => [time() + 26 * 3600, time() + 40 * 3600],
+            'no' => [
+                'area'               => 'Fjellet i Telemark',
+                'eventAwarenessName' => 'Snøfokk',
+                'description'        => 'Periodevis kraftig snøfokk på grunn av løs snø og sterk vind.',
+                'instruction'        => 'Ikke kjør uten vinterdekk. Ta med varme klær, mat og drikke i bilen.',
+                'consequences'       => 'Vanskelige kjøreforhold og stengte veier på kort varsel.',
+            ],
+            'en' => [
+                'area'               => 'The mountains in Telemark',
+                'eventAwarenessName' => 'Blowing snow',
+                'description'        => 'Periods of heavy blowing snow because of loose snow and strong wind.',
+                'instruction'        => 'Do not drive without winter tires. Bring warm clothes, food and drink in the car.',
+                'consequences'       => 'Difficult driving conditions, and roads closed at short notice.',
+            ],
+        ],
+    ];
+    foreach (['no' => 'alerts', 'en' => 'alerts_en'] as $language => $name) {
+        $features = [];
+        foreach ($alert ? $samples : [] as $sample) {
+            $features[] = [
+                'type'       => 'Feature',
+                'when'       => ['interval' => array_map(fn(int $time) => gmdate('c', $time), $sample['interval'])],
+                'properties' => $sample[$language] + ['awareness_level' => '2; yellow; Moderate', 'riskMatrixColor' => 'Yellow'],
+            ];
+        }
+        $save($name, ['type' => 'FeatureCollection', 'features' => $features]);
     }
-    $save('alerts', ['type' => 'FeatureCollection', 'features' => $features]);
-    $save('alerts_en', ['type' => 'FeatureCollection', 'features' => $features]);
 
     // --- Geomagnetic activity (NOAA): quiet, or a storm through the coming night ---
     $kp = [['time_tag', 'kp', 'observed', 'noaa_scale']];

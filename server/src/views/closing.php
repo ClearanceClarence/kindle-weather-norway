@@ -6,57 +6,58 @@ declare(strict_types=1);
  * "Closing" screen.
  *
  * Shown from the moment the X is tapped until the Kindle's own interface is
- * back, which takes about half a minute. It is the one screen drawn white
- * on black: a sun setting over water, as a goodbye.
+ * back, which takes about half a minute. The goodbye stands in the middle of
+ * a ring of weather symbols, drawn with the icon set chosen in the settings,
+ * with the place at the bottom.
  *
  * It uses no weather data, so it can be drawn even when MET is unreachable.
  */
 
+const CLOSING_SYMBOLS = ['clearsky_day', 'partlycloudy_day', 'cloudy', 'rain', 'heavyrainandthunder', 'snow', 'sleet', 'clearsky_night'];
+const CLOSING_RING_Y = 600;
+const CLOSING_RING_RADIUS = 400;
+
 function render_closing(array $request, array $config): string
 {
     $canvas = new Canvas($config['width'], $config['height'], $config['font_dir']);
-    $canvas->rect(0, 0, $config['width'], $config['height'], INK);
+    $mid = $config['width'] / 2;
+    $centerY = CLOSING_RING_Y;
+    $radius = CLOSING_RING_RADIUS;
 
-    $mid = (LEFT + RIGHT) / 2;
-    $horizon = 700;
+    $ring = [];
+    for ($angle = 0; $angle <= 360; $angle += 2) {
+        $ring[] = [$mid + sin(deg2rad($angle)) * $radius, $centerY - cos(deg2rad($angle)) * $radius];
+    }
+    $canvas->stroke($ring, 3, LINE);
 
-    // A few stars. Positions are fixed so the picture is the same every time.
-    $stars = [
-        [120, 150, 3], [250, 90, 2], [330, 250, 2.5], [470, 130, 2], [610, 70, 3], [760, 170, 2],
-        [880, 100, 2.5], [960, 260, 2], [170, 330, 2], [905, 380, 3], [90, 470, 2.5], [1000, 520, 2],
-    ];
-    foreach ($stars as [$x, $y, $r]) {
-        $canvas->disc($x, $y, $r, 190);
+    foreach (CLOSING_SYMBOLS as $i => $symbol) {
+        $angle = deg2rad($i * 360 / count(CLOSING_SYMBOLS));
+        $x = $mid + sin($angle) * $radius;
+        $y = $centerY - cos($angle) * $radius;
+        $canvas->disc($x, $y, 80, PAPER);                 // a gap in the ring
+        $canvas->icon(parse_symbol($symbol)['icon'], $x - 60, $y - 60, 120, 1.7);
     }
 
-    // Rings of light around the sun, fading outwards.
-    $rings = [[310, 7, 235], [365, 6, 195], [420, 5, 155], [475, 4, 120], [530, 3, 90]];
-    foreach ($rings as [$radius, $width, $gray]) {
-        $arc = [];
-        for ($a = 180; $a <= 360; $a += 2) {
-            $arc[] = [$mid + cos(deg2rad($a)) * $radius, $horizon + sin(deg2rad($a)) * $radius];
+    // The goodbye on two lines, split at the space that makes them most alike in length.
+    $words = explode(' ', t('Takk for nå'));
+    $lines = [implode(' ', $words), ''];
+    $best = PHP_INT_MAX;
+    for ($split = 1; $split < count($words); $split++) {
+        $first = implode(' ', array_slice($words, 0, $split));
+        $second = implode(' ', array_slice($words, $split));
+        $difference = abs(mb_strlen($first) - mb_strlen($second));
+        if ($difference < $best) {
+            $best = $difference;
+            $lines = [$first, $second];
         }
-        $canvas->stroke($arc, $width, $gray);
     }
+    $room = 2 * ($radius - 110);
+    $size = min($canvas->fit($lines[0], 150, 'Bold', $room), $canvas->fit($lines[1], 150, 'Bold', $room));
+    $canvas->text($lines[0], $mid, $centerY - $size * 0.42, $size, 'Bold', INK, 'center');
+    $canvas->text($lines[1], $mid, $centerY + $size * 0.56, $size, 'Bold', INK, 'center');
 
-    // The sun, cut by dark bands that widen towards the horizon.
-    $canvas->disc($mid, $horizon, 250, PAPER);
-    foreach ([[548, 5], [590, 8], [628, 12], [662, 16]] as [$y, $h]) {
-        $canvas->rect($mid - 260, $y, 520, $h, INK);
-    }
-    $canvas->rect(0, $horizon, $config['width'], 300, INK);       // everything below the horizon
-    $canvas->rect(LEFT, $horizon - 2, CONTENT, 4, PAPER);
-
-    // Its reflection on the water: shorter and fainter with distance.
-    $bars = [[430, 16, 255], [350, 13, 225], [270, 11, 195], [195, 9, 165], [125, 7, 135], [65, 5, 105]];
-    $y = $horizon + 30;
-    foreach ($bars as [$w, $h, $gray]) {
-        $canvas->rect($mid - $w / 2, $y, $w, $h, $gray);
-        $y += $h + 26;
-    }
-
-    $canvas->text(t('Takk for nå'), $mid, 1090, 120, 'Bold', PAPER, 'center');
-    $canvas->text(t('Lukker værvarselet'), $mid, 1215, 46, 'Medium', 215, 'center');
-    $canvas->text(t('Kindle starter opp igjen om et halvt minutt'), $mid, 1285, 36, 'Medium', 165, 'center');
+    $canvas->text(t('Lukker værvarselet'), $mid, 1180, 46, 'Medium', INK, 'center');
+    $canvas->text(t('Kindle starter opp igjen om et halvt minutt'), $mid, 1250, 34, 'Medium', GRAY, 'center');
+    $canvas->text($config['place'], $mid, 1380, 28, 'Medium', GRAY, 'center');
     return $canvas->png();
 }

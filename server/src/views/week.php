@@ -26,12 +26,13 @@ function render_week(array $model, array $request, array $config): string
         $canvas->text($day['date'], LEFT + $canvas->textWidth($day['day'], 46, 'Bold') + 14, $cy + 3, 32, 'Medium', GRAY);
         $canvas->icon($day['sym']['icon'], LEFT + 210, $cy - 36, 72, 1.8);
         // The description shrinks when it would run into the rain column ("Partly cloudy").
-        $room = RIGHT - 250 - $canvas->textWidth($day['mm'], 34, 'Medium') - 24 - (LEFT + 320);
+        $room = RIGHT - 400 - 24 - (LEFT + 320);
         $canvas->text($day['sym']['short'], LEFT + 320, $cy, $canvas->fit($day['sym']['short'], 40, 'Medium', $room), 'Medium');
-        $canvas->text($day['mm'], RIGHT - 250, $cy - 12, 34, 'Medium', GRAY, 'right');
+        // A gauge per day, all on the same scale, so the wet days stand out down the column.
+        $canvas->rect(RIGHT - 400, $cy + 16, 150, 12, 226);
         if ($day['mmRaw'] >= 0.05) {
-            $w = max(6, $day['mmRaw'] / $maxMm * 150);
-            $canvas->rect(RIGHT - 250 - $w, $cy + 18, $w, 10, INK);
+            $canvas->text($day['mm'], RIGHT - 250, $cy - 14, 34, 'Bold', INK, 'right');
+            $canvas->rect(RIGHT - 400, $cy + 16, max(6, min(1, $day['mmRaw'] / $maxMm) * 150), 12, INK);
         }
         $canvas->text($day['temps'], RIGHT, $cy, 46, 'Bold', INK, 'right');
         if ($i < count($days) - 1) {

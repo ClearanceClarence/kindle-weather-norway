@@ -80,7 +80,7 @@ function draw_header(Canvas $canvas, array $place, string $date, ?int $battery, 
 /** Footer line, plus the tab bar when the screen is used with touch. */
 function draw_footer(Canvas $canvas, string $updated, bool $touch = false, string $view = '', string $stale = ''): void
 {
-    $tabs = $touch && isset(active_tabs()[$view]);
+    $tabs = $touch && !touch_locked() && isset(active_tabs()[$view]);
     $y = $tabs ? 1312 : 1387;
     if ($stale !== '') {
         // The forecast itself is more than an hour old: make that hard to miss.
@@ -129,6 +129,13 @@ function draw_alert(Canvas $canvas, array $alert, float $y, float $height): void
 {
     $canvas->rect(LEFT, $y, CONTENT, $height, INK);
     $cy = $y + $height / 2;
+    // A tall banner has room for what the alert says to expect, on a second line.
+    $detail = $height >= 96 ? ($alert['detail'] ?? '') : '';
+    if ($detail !== '') {
+        $cy = $y + 29;
+        $lines = wrap_text($canvas, $detail, 26, 'Medium', CONTENT - 90 - 22 - 30);
+        $canvas->text($lines[0] . (count($lines) > 1 ? ' …' : ''), LEFT + 90, $y + $height - 25, 26, 'Medium', PAPER);
+    }
     if (($alert['icon'] ?? '') === 'aurora') {
         $canvas->sparkle(LEFT + 45, $cy, 24, PAPER);
     } else {
@@ -140,6 +147,28 @@ function draw_alert(Canvas $canvas, array $alert, float $y, float $height): void
         $room -= $canvas->textWidth($alert['when'], 30, 'Medium') + 24;
     }
     $canvas->text($alert['text'], LEFT + 90, $cy, $canvas->fit($alert['text'], 36, 'Bold', $room), 'Bold', PAPER);
+}
+
+/**
+ * Breaks a text into lines no wider than $width.
+ *
+ * @return list<string>
+ */
+function wrap_text(Canvas $canvas, string $text, float $size, string $weight, float $width): array
+{
+    $lines = [];
+    $line = '';
+    foreach (explode(' ', $text) as $word) {
+        $longer = $line === '' ? $word : $line . ' ' . $word;
+        if ($line !== '' && $canvas->textWidth($longer, $size, $weight) > $width) {
+            $lines[] = $line;
+            $line = $word;
+        } else {
+            $line = $longer;
+        }
+    }
+    $lines[] = $line;
+    return $lines;
 }
 
 function low_battery_banner(?int $battery): ?array

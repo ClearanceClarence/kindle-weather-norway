@@ -1,18 +1,34 @@
-# kindle-weather-norway
+<h1 align="center">Værvarsel for Kindle</h1>
 
-**Værvarsel på Kindle.**
+<p align="center">
+  <b>Gjør en gammel Kindle om til en værskjerm som alltid står på.</b><br>
+  Varsel fra Meteorologisk institutt, farevarsler, nordlys og flyene over huset ditt, tegnet for e-blekk.
+</p>
 
-Gjør en gammel, jailbreaket Kindle om til en værskjerm som alltid står på. En liten PHP-server tegner varselet fra [Meteorologisk institutt](https://api.met.no/) som et bilde, og et skript på Kindle henter bildet hvert tiende minutt og viser det i fullskjerm.
+<p align="center">
+  <img alt="PHP 8.1 eller nyere" src="https://img.shields.io/badge/PHP-8.1%2B-111111?style=flat-square&labelColor=555555">
+  <img alt="Kindle Paperwhite 4" src="https://img.shields.io/badge/Kindle-Paperwhite%204-111111?style=flat-square&labelColor=555555">
+  <img alt="Data fra MET Norway" src="https://img.shields.io/badge/data-MET%20Norway-111111?style=flat-square&labelColor=555555">
+  <img alt="Norsk og engelsk" src="https://img.shields.io/badge/spr%C3%A5k-norsk%20%C2%B7%20English-111111?style=flat-square&labelColor=555555">
+  <img alt="MIT-lisens" src="https://img.shields.io/badge/lisens-MIT-111111?style=flat-square&labelColor=555555">
+</p>
 
-Skjermene og innstillingssiden er på norsk. Koden og kommentarene er på engelsk.
+<p align="center">
+  <a href="#kom-i-gang"><b>Kom i gang</b></a> ·
+  <a href="#skjermene">Skjermene</a> ·
+  <a href="#innstillinger">Innstillinger</a> ·
+  <a href="#ofte-stilte-spørsmål">Spørsmål og svar</a> ·
+  <a href="#hvis-noe-ikke-virker">Feilsøking</a> ·
+  <a href="#in-english">In English</a>
+</p>
 
 <table>
   <tr>
-    <td><img src="docs/screenshots/now.png" width="170" alt="Skjermen Nå"></td>
-    <td><img src="docs/screenshots/big.png" width="170" alt="Skjermen Stor"></td>
-    <td><img src="docs/screenshots/graph.png" width="170" alt="Skjermen Graf"></td>
-    <td><img src="docs/screenshots/week.png" width="170" alt="Skjermen Uke"></td>
-    <td><img src="docs/screenshots/hours.png" width="170" alt="Skjermen Timer"></td>
+    <td><img src="docs/screenshots/now.png" width="170" alt="Værskjerm på Kindle: været nå, nedbør de neste 90 minuttene og timene framover"></td>
+    <td><img src="docs/screenshots/big.png" width="170" alt="Værskjerm på Kindle med stor temperatur som leses på avstand"></td>
+    <td><img src="docs/screenshots/graph.png" width="170" alt="Meteogram på Kindle: temperatur, nedbør og vind de neste 24 timene"></td>
+    <td><img src="docs/screenshots/week.png" width="170" alt="Langtidsvarsel på Kindle for sju dager"></td>
+    <td><img src="docs/screenshots/hours.png" width="170" alt="Værvarsel time for time på Kindle"></td>
   </tr>
   <tr>
     <td align="center"><b>Nå</b><br>alt på én skjerm</td>
@@ -23,26 +39,98 @@ Skjermene og innstillingssiden er på norsk. Koden og kommentarene er på engels
   </tr>
 </table>
 
-## Dette får du
+**kindle-weather-norway** er en værstasjon for e-blekk som du drifter selv. En liten PHP-server tegner varselet fra [Meteorologisk institutt](https://api.met.no/) (de samme dataene som Yr bruker) som et bilde, og et skript på en jailbreaket Kindle henter bildet hvert tiende minutt og viser det i fullskjerm. Ingen app, ingen konto og ingen API-nøkkel.
 
-- Fem luftige skjermer du bytter mellom med fanene nederst.
-- Været nå med vindretning og vindkast, soloppgang og solnedgang, et bilde av månen i riktig fase, og UV-indeks.
-- En radarstripe som viser om det kommer nedbør de neste 90 minuttene.
-- Farevarsler fra Meteorologisk institutt, som banner og varseltrekant.
-- Et meteogram for 24 timer med temperatur, «føles som», nedbør og vind. Natten er skyggelagt, og soloppgang og solnedgang er merket.
-- Varsel når det kan bli nordlys: et banner på Nå når NOAA venter nok geomagnetisk aktivitet (Kp) i de mørke timene det neste døgnet, med en merknad hvis varselet sier skyet.
-- «Fly over oss»: en flyknapp åpner et kart med flyene i nærheten. Trykk på et fly for å se flyselskapet, ruten, omtrent hvor lenge det har fløyet og har igjen, høyde, fart og flytype. Kartet viser også hvor flyet har fløyet og hvor det er på vei hvis det holder kursen. Ulike fly har ulike tegninger: to motorer, fire motorer, propellfly, småfly, jagerfly og helikopter.
-- Stilletid med nattskjerm, oppdateringer uten blink, og frontlyset av for å spare batteri. Står Kindle til lading, kan lyset være på hele dagen.
-- En passordbeskyttet innstillingsside for sted, skrift, ikoner, faner, oppdateringstider og frontlys. Kindle henter endringene selv.
-- Seks innebygde skrifter, alle skrifter fra Google Fonts ved behov, og fem ikonsett.
-- Beskjed når batteriet er lavt eller varselet er gammelt. Mister Kindle forbindelsen, viser den det sist kjente varselet og timene framover, og prøver igjen av seg selv.
-- Norsk eller engelsk på skjermene og innstillingssiden. Du velger selv.
+Skjermene og innstillingssiden finnes på norsk og engelsk. Koden og kommentarene er på engelsk.
 
-![Innstillingssiden](docs/screenshots/admin.png)
+## Innhold
 
-![Fly over oss](docs/screenshots/flights.png)
+- [Høydepunkter](#høydepunkter)
+- [Skjermene](#skjermene)
+- [In English](#in-english)
+- [Dette trenger du](#dette-trenger-du)
+- [Kom i gang](#kom-i-gang)
+- [Slik bruker du den](#slik-bruker-du-den)
+- [Innstillinger](#innstillinger)
+- [Ofte stilte spørsmål](#ofte-stilte-spørsmål)
+- [Hvis noe ikke virker](#hvis-noe-ikke-virker)
+- [Slik virker det](#slik-virker-det)
+- [Utvikling](#utvikling)
+- [Kjente begrensninger](#kjente-begrensninger)
+- [Personvern](#personvern)
+- [Takk til](#takk-til) og [lisens](#lisens)
 
-Flere skjermer: [fly valgt med trykk](docs/screenshots/flights-tapped.png), [tom himmel](docs/screenshots/flights-empty.png), [farevarsel](docs/screenshots/alert.png), [nordlys](docs/screenshots/aurora.png), [lavt batteri](docs/screenshots/low-battery.png), [natt](docs/screenshots/night.png), [ingen forbindelse](docs/screenshots/offline.png), [lukker](docs/screenshots/closing.png). De samme skjermene på engelsk ligger i [docs/screenshots/en](docs/screenshots/en).
+## Høydepunkter
+
+### Været
+
+- **Fem luftige skjermer** du bytter mellom med fanene nederst: Nå, Stor, Graf, Uke og Timer.
+- **Været nå** med vindretning og vindkast, soloppgang og solnedgang, og UV-indeks. Tørre timer og dager viser ingen nedbørstall, så det som faktisk kommer, er lett å se.
+- **Radarstripe** som viser om det kommer nedbør de neste 90 minuttene.
+- **Meteogram for 24 timer** med temperatur, «føles som», nedbør og vind. Nedbøren henger som søyler under grafen, med mengde og sjanse bare der det kommer noe. Soloppgang og solnedgang er merket.
+- **Skumring og mørketid i grafen.** Timene når sola er nede skygges i tre trinn, mørkere jo lenger ned den er: lysest i skumringen (sola opptil 6° under horisonten), mørkere i tussmørket (6–12°) og mørkest når det er natt. En lys sommernatt ser derfor annerledes ut enn en mørk vinternatt. Tidene regnes ut på serveren fra stedet ditt.
+
+### Varsler
+
+- **Farevarsler fra Meteorologisk institutt** som banner og varseltrekant. Banneret på Nå viser også hva som er ventet, og et trykk på banneret eller trekanten åpner en egen skjerm med hele varselet: nivå, tidsrom, område, hva som skjer, råd og konsekvenser.
+- **Nordlysvarsel:** et banner på Nå når NOAA venter nok geomagnetisk aktivitet (Kp) i de mørke timene det neste døgnet, med en merknad hvis varselet sier skyet.
+- **Beskjed når noe er galt:** lavt batteri eller gammelt varsel. Mister Kindle forbindelsen, viser den det sist kjente varselet og timene framover, og prøver igjen av seg selv.
+
+### Fly over oss
+
+- **Et kart med flyene i nærheten**, åpnet med en flyknapp. Trykk på et fly for å se flyselskapet, ruten, omtrent hvor lenge det har fløyet og har igjen, høyde, fart og flytype.
+- **Flybanen:** kartet viser hvor flyet har fløyet og hvor det er på vei hvis det holder kursen.
+- **Fjorten flytegninger** etter virkelige modeller, fra A320 og Boeing 737 til propellfly, småfly, jagerfly og helikopter. Flyet du har valgt, skiller seg tydelig ut.
+- **Valgfri rekkevidde** på 25, 50, 100 eller 200 km, og oppdatering så ofte som hvert 30. sekund.
+
+### Laget for en skjerm som alltid står på
+
+- **Stilletid** med en rolig nattskjerm i hvitt på svart: månen, dagen som kommer, og når det blir lyst og mørkt.
+- **Oppdateringer uten blink**, og frontlyset av for å spare batteri. Står Kindle til lading, kan lyset være på hele dagen.
+- **Rundgang og låst berøring:** skjermen kan gå gjennom fanene av seg selv og bli en ren visningstavle.
+- **Versjonen nederst på hver skjerm**, så du ser med ett blikk hvilket skript Kindle kjører.
+
+### Alt styres fra nettleseren
+
+- **En passordbeskyttet innstillingsside** for sted, skrift, ikoner, faner, oppdateringstider, fly, nordlys og frontlys, med forhåndsvisning. Kindle henter endringene selv.
+- **Kindle-loggen på innstillingssiden**, så du ser hva Kindle gjør uten USB-kabel.
+- **Seks innebygde skrifter**, alle skrifter fra Google Fonts ved behov, og fem ikonsett.
+- **Norsk eller engelsk** på skjermene og innstillingssiden. Du velger selv.
+
+## Skjermene
+
+<table>
+  <tr>
+    <td><img src="docs/screenshots/flights-tapped.png" width="215" alt="Flykart på Kindle: fly over oss med rute, høyde og fart for det valgte flyet"></td>
+    <td><img src="docs/screenshots/farevarsel.png" width="215" alt="Farevarsel fra Meteorologisk institutt vist på Kindle"></td>
+    <td><img src="docs/screenshots/night.png" width="215" alt="Nattskjerm på Kindle i hvitt på svart med månefase"></td>
+    <td><img src="docs/screenshots/aurora.png" width="215" alt="Nordlysvarsel på værskjermen"></td>
+  </tr>
+  <tr>
+    <td align="center"><b>Fly over oss</b><br>trykk på et fly for ruten</td>
+    <td align="center"><b>Farevarsel</b><br>hele varselet fra MET</td>
+    <td align="center"><b>Natt</b><br>rolig skjerm i stilletiden</td>
+    <td align="center"><b>Nordlys</b><br>banner når Kp er høy nok</td>
+  </tr>
+</table>
+
+Flere skjermer: [fly over oss](docs/screenshots/flights.png), [tom himmel](docs/screenshots/flights-empty.png), [farevarsel som banner](docs/screenshots/alert.png), [lavt batteri](docs/screenshots/low-battery.png), [ingen forbindelse](docs/screenshots/offline.png), [lukker](docs/screenshots/closing.png). De samme skjermene på engelsk ligger i [docs/screenshots/en](docs/screenshots/en).
+
+**Innstillingssiden** har alt på ett sted, med status fra Kindle øverst og forhåndsvisning til høyre:
+
+![Innstillingssiden for værskjermen: sted, faner, oppdatering, fly, nordlys og lys, med forhåndsvisning av Kindle-skjermen](docs/screenshots/admin.png)
+
+## In English
+
+**kindle-weather-norway** turns an old, jailbroken Kindle into an always-on e-ink weather display. A small self-hosted PHP server renders the forecast from MET Norway (the Norwegian Meteorological Institute, the data behind Yr) as a grayscale PNG, and a shell script on the Kindle fetches and shows it full screen. There is no app, no account, and no API key.
+
+- **Screens:** now, large, 24-hour meteogram, 7-day forecast, hour by hour, weather alerts, aurora (northern lights) notice, a night screen, and a live map of the aircraft overhead (ADS-B).
+- **Languages:** every screen and the settings page are available in English. Pick the language in the settings page. English screenshots are in [docs/screenshots/en](docs/screenshots/en).
+- **Coverage:** the forecast works worldwide. The 90-minute precipitation radar covers the Nordics, and the weather alerts cover Norway.
+- **Requirements:** a jailbroken Kindle (built and tested on a Paperwhite 4, 1072 × 1448) and any web host with PHP 8.1 or newer and the `gd` extension.
+- **Setup:** upload the `server` folder, open `admin.php` to choose a password and a place, then download `kindle-weather.sh` from the settings page and copy it to the `documents` folder on the Kindle.
+
+The rest of this document is in Norwegian. The steps under [Kom i gang](#kom-i-gang) are short and follow the same order as the setup line above.
 
 ## Dette trenger du
 
@@ -52,7 +140,7 @@ Flere skjermer: [fly valgt med trykk](docs/screenshots/flights-tapped.png), [tom
 
 Kindle må stå i laderen. Skjermen holder den våken med Wi-Fi på.
 
-## Slik setter du det opp
+## Kom i gang
 
 Du trenger ikke redigere noen filer. Alt gjøres i nettleseren, bortsett fra å kopiere én fil til Kindle.
 
@@ -73,7 +161,7 @@ Mangler webhotellet noe, står det øverst på siden hva som må ordnes.
 
 ### 3. Legg det på Kindle
 
-1. Trykk «Last ned kindle-weather.sh» på innstillingssiden. Adressen til serveren din er allerede skrevet inn i filen, og den står under knappen så du kan se at den stemmer.
+1. Åpne «Få det på Kindle» på innstillingssiden og trykk «Last ned kindle-weather.sh». Adressen til serveren din er allerede skrevet inn i filen, og den står under knappen så du kan se at den stemmer.
 2. Koble Kindle til PC-en med USB og kopier filen til mappen `documents`.
 3. Løs ut Kindle, slå på Wi-Fi og trykk **én gang** på «Værvarsel» i biblioteket.
 
@@ -144,9 +232,11 @@ Det stegene over ordner for deg, hvis du heller vil bruke filer:
 
 - **Bytt skjerm:** trykk på en fane nederst. Kindle husker valget.
 - **Oppdater nå:** trykk på øvre halvdel av skjermen.
+- **Låst berøring:** for en skjerm som henger i ro kan du slå på «Lås berøring» på innstillingssiden. Da virker bare lukkeknappen, og fanene og flyknappen tegnes ikke. Sammen med rundgangen blir skjermen en ren visningstavle.
 - **Rundgang:** slår du på «Bytt til neste fane ved hver oppdatering» på innstillingssiden, viser skjermen fanene etter tur, én for hver oppdatering, og flyskjermen også hvis du velger det. Et trykk på en fane virker som før, og runden fortsetter derfra.
 - **Bla i timene:** fanen Timer har tre sider med åtte timer på hver. Sveip opp for de neste timene og ned for de forrige. Et trykk på nedre halvdel går til neste side, og fra den siste tilbake til den første. En vanlig oppdatering går tilbake til første side.
-- **Se på fly:** trykk på flyet nederst til høyre for å åpne «Fly over oss». Trykk på et fly på kartet for å se mer om det. Skjermen oppdateres hvert minutt og går tilbake til været av seg selv etter et kvarter. «Tilbake til været» nederst lukker den med en gang.
+- **Lese et farevarsel:** når det er sendt ut farevarsel, åpner et trykk på banneret (på Nå og Stor) eller på stedsnavnet med varseltrekanten en skjerm med hele varselet. Er det flere varsler, blar du med sveip eller trykk. Linjen nederst fører tilbake til været, og det gjør også neste vanlige oppdatering. Tekstene kommer rett fra Meteorologisk institutt.
+- **Se på fly:** trykk på flyet nederst til høyre for å åpne «Fly over oss». Trykk på et fly på kartet for å se mer om det. Knappene til høyre for kartet bytter rekkevidden. Skjermen oppdateres hvert halve minutt (du velger selv hvor ofte på innstillingssiden) og går tilbake til været av seg selv etter et kvarter. «Tilbake til været» nederst lukker den med en gang.
 - **Lukk:** trykk på det svake krysset øverst til høyre. Kindle viser en avskjedsskjerm mens dens eget grensesnitt starter igjen, noe som tar omtrent et halvt minutt.
 
 Slutter skjermen å svare, holder du inne av/på-knappen i omtrent 40 sekunder til Kindle starter på nytt. Ingenting endres permanent. Etter en omstart er det en vanlig Kindle igjen.
@@ -159,11 +249,14 @@ Slutter skjermen å svare, holder du inne av/på-knappen i omtrent 40 sekunder t
 - stedsnavn og koordinater
 - kontaktadressen som sendes til Meteorologisk institutt
 - skrift og ikonsett (se under)
-- hvilke faner som vises, hvilken som kommer først, og om skjermen skal gå gjennom dem av seg selv
+- hvilke faner som vises, hvilken som kommer først, om skjermen skal gå gjennom dem av seg selv og hvor ofte, og om berøring skal låses
 - hvor ofte skjermen oppdateres, stilletid, og hvor ofte skjermen blinker helt
-- flyskjermen: av eller på, hvor langt den ser, og om huset i midten og flyplassene skal vises
+- flyskjermen: av eller på, hvor langt den ser, hvor ofte den oppdateres, og om huset i midten og flyplassene skal vises
 - nordlysvarselet: av eller på, og Kp-grensen som utløser det
 - frontlysets styrke og tider, og en egen styrke når Kindle står til lading
+- Kindle-loggen, og om Kindle skal sende den
+
+Øverst på siden står versjonen Kindle kjører, serverens versjon, når Kindle sist meldte seg og batterinivået.
 
 Kindle spør serveren om innstillingene ved hver vanlige oppdatering, så endringer vises innen ett intervall uten at du rører Kindle.
 
@@ -171,7 +264,7 @@ Innstillingene leses i denne rekkefølgen, der de siste vinner: innebygde standa
 
 **Språk**
 
-Velg norsk eller engelsk øverst på innstillingssiden. Valget gjelder både skjermene på Kindle og innstillingssiden, og farevarslene hentes på samme språk fra Meteorologisk institutt. Første gang du åpner innstillingssiden følger den språket i nettleseren. I `config.php` heter innstillingen `language`, med verdien `no` eller `en`.
+Velg norsk eller engelsk under «Språk» på innstillingssiden. Valget gjelder både skjermene på Kindle og innstillingssiden, og farevarslene hentes på samme språk fra Meteorologisk institutt. Første gang du åpner innstillingssiden følger den språket i nettleseren. I `config.php` heter innstillingen `language`, med verdien `no` eller `en`.
 
 De få tekstlinjene Kindle skriver selv mens den starter, og navnet i biblioteket («Værvarsel» eller «Weather»), følger språket som var valgt da du lastet ned `kindle-weather.sh`. Last ned filen på nytt hvis du vil bytte dem også, eller sett `LANGUAGE=en` i `settings.sh`.
 
@@ -206,14 +299,19 @@ Bildesettene ligger som PNG-filer i `server/icons/`. `tools/build-icons.py` bygg
 
 **Kindle** (`kindle-weather/settings.sh` på Kindle, valgfri): det du setter her erstatter standardverdien øverst i `kindle-weather.sh`, så en ny versjon av skriptet overskriver aldri innstillingene dine. Innstillingene merket med * erstattes av verdiene fra innstillingssiden så snart Kindle har nådd serveren.
 
+<details>
+<summary><b>Alle innstillingene i settings.sh</b></summary>
+
 | Innstilling | Standard | Betydning |
 | --- | --- | --- |
 | `SERVER_URL` | | Adressen til serveren. Allerede fylt inn i filen du laster ned fra innstillingssiden |
 | `INTERVAL_MIN` * | `10` | Minutter mellom oppdateringene |
-| `QUIET_START`, `QUIET_END` * | `0`, `6` | Stilletid (24-timers klokke). Skjermen viser en nattskjerm og slutter å oppdatere. Sett begge til samme tall for å slå det av |
+| `QUIET_START`, `QUIET_END` * | `0`, `7` | Stilletid (24-timers klokke). Skjermen viser en nattskjerm og slutter å oppdatere. Sett begge til samme tall for å slå det av |
 | `FULL_REFRESH_EVERY` * | `6` | Hver n-te gang skjermen tegnes (ved trykk eller vanlig oppdatering) blinker den for å fjerne skygger. De andre gangene oppdateres den stille |
 | `ROTATE` * | `0` | `1` viser neste fane ved hver vanlige oppdatering, i stedet for den samme |
-| `ROTATE_FLIGHTS` * | `0` | `1` lar flyskjermen få en tur i runden, etter den siste fanen. Krever at flyknappen er på |
+| `ROTATE_MIN` * | `0` | Minutter mellom fanebyttene når rundgangen er på. `0` bytter ved hver vanlige oppdatering. Hvert bytte henter et nytt bilde, så korte tider bruker mer batteri |
+| `TOUCH_LOCK` * | `0` | `1` lar bare lukkeknappen reagere på berøring |
+| `ROTATE_FLIGHTS` * | `0` | `1` lar flyskjermen få en tur i runden, etter den siste fanen. Krever at flyknappen er på. Er det ingen fly innen rekkevidde, hoppes turen over |
 | `LIGHT_CONTROL` | `1` | La skriptet styre frontlyset. `0` lar det være i fred |
 | `LIGHT_LEVEL` * | `0` | `0` holder frontlyset av hele døgnet, som sparer mest batteri. `1`–`24` slår det på med den styrken om kvelden |
 | `LIGHT_FROM`, `LIGHT_TO` * | `16`, `24` | Timene lyset er på, når `LIGHT_LEVEL` er over 0 |
@@ -221,9 +319,66 @@ Bildesettene ligger som PNG-filer i `server/icons/`. `tools/build-icons.py` bygg
 | `STOP_GUI` | `1` | Stopp Kindles grensesnitt mens værskjermen kjører. `0` lar det kjøre, for testing |
 | `TOUCH_CONTROLS` | `1` | Faner, trykk for å oppdatere, sveip og lukkeknappen |
 | `FLIGHTS` * | `1` | Vis flyknappen |
-| `FLIGHT_INTERVAL_SEC` | `60` | Sekunder mellom oppdateringene mens flyskjermen er åpen |
+| `FLIGHT_INTERVAL_SEC` * | `30` | Sekunder mellom oppdateringene mens flyskjermen vises (30–600 på innstillingssiden) |
+| `FLIGHT_FLASH_SEC` | `600` | Flyskjermen blinker bare så sjelden, for å fjerne skygger; ellers oppdateres den uten blink |
 | `FLIGHT_TIMEOUT_MIN` | `15` | Gå tilbake til været av seg selv etter så mange minutter |
 | `TABS`, `DEFAULT_VIEW` * | `now big graph week hours`, `now` | Hvilke skjermer som vises som faner, og hvilken som vises først |
+
+</details>
+
+## Ofte stilte spørsmål
+
+**Må Kindle være jailbreaket?**
+Ja. Skriptet kjører som en «scriptlet», og det krever jailbreak. [Kindle Modding Wiki](https://kindlemodding.org/) viser hvilken metode som passer for modellen din.
+
+**Hvilke Kindle-modeller virker?**
+Laget og testet på Kindle Paperwhite 4 (10. generasjon). Andre modeller med samme skjerm (1072 × 1448) skal fungere. Andre skjermstørrelser krever at oppsettet tilpasses.
+
+**Virker det utenfor Norge?**
+Varselet gjelder hele verden. Radarstripen dekker Norden, og farevarslene dekker Norge. Utenfor Norge skriver du inn koordinatene selv.
+
+**Koster det noe?**
+Nei. Prosjektet er åpen kildekode under MIT-lisens, og datakildene er åpne og krever verken konto eller API-nøkkel. Du trenger et webhotell med PHP, eller en maskin hjemme som alltid står på.
+
+**Hvor lenge holder batteriet?**
+Skjermen holder Kindle våken med Wi-Fi på, så den må stå i laderen. En modus som sover mellom oppdateringene finnes ikke ennå.
+
+**Blir Kindle ødelagt som lesebrett?**
+Nei. Ingenting endres permanent. Lukk værskjermen med krysset, eller start Kindle på nytt, så er den en vanlig Kindle igjen.
+
+**Kan jeg få skjermene på engelsk?**
+Ja. Velg språk under «Språk» på innstillingssiden.
+
+**Hvem får vite hvor jeg bor?**
+Stedet lagres bare på din egen server. [Personvern](#personvern) viser nøyaktig hva som sendes til hvem.
+
+## Hvis noe ikke virker
+
+Start med statusrapporten: åpne `/?view=status` på serveren. Den viser hvor lang tid en skjerm tar å tegne og hvordan siste kontakt med Meteorologisk institutt gikk, uten å røpe stedet eller kontaktadressen din.
+
+Serveren rydder selv i mappen `server/cache/` én gang i døgnet, når Kindle henter innstillingene sine. Ruter for fly som ikke er sett på en uke, flyposisjoner eldre enn et døgn, og varsler og kart for steder du ikke lenger bruker, blir slettet. Kartene for stedet ditt beholdes. Du kan også tømme mappen for hånd når som helst; alt i den hentes på nytt ved behov.
+
+Skriptet på Kindle fører logg i `kindle-weather/log.txt`, som du ser over USB. Den noterer hver oppdatering og hvert trykk med posisjon. Loggen er på engelsk. Ved hver oppdatering sender Kindle også de 200 nyeste linjene til din egen server, og innstillingssiden viser dem under «Kindle-logg», så du slipper USB-kabelen. Bryteren samme sted slår sendingen av. Adressen som tar imot loggen er åpen, slik som bildene, så serveren kutter teksten til 200 linjer og fjerner kontrolltegn, og siden viser den bare som ren tekst.
+
+| Dette ser du | Sannsynlig årsak |
+| --- | --- |
+| «Ingen kontakt med serveren» ved første start | Skjermen viser adressen den prøvde. Er det `https://example.com/weather/`, kommer filen fra zip-filen: last den ned fra innstillingssiden i stedet. Er adressen riktig, er Wi-Fi av eller serveren nede |
+| Skjermen viser «Ingen forbindelse» om morgenen | Kindle kan miste Wi-Fi i løpet av natten. Skriptet ber den koble til igjen, og slår Wi-Fi av og på hvis det ikke hjelper. Se etter linjer med `wifi:` i loggen |
+| Usikker på hvilken versjon som kjører | Innstillingssiden viser serverens versjon og hvilken versjon Kindle kjører, og sier fra når de er ulike. «Ukjent» betyr at Kindle ikke har meldt fra ennå, eller kjører en fil fra før versjonsnumrene. Loggen på Kindle sier også `started (version …)` ved hver start. Lukk skjermen med krysset og start på nytt etter at du har byttet filen |
+| Skjermen blinker og går tilbake til biblioteket | Værskjermen ble stoppet av et trykk til på «Værvarsel» mens den startet. Trykk én gang og vent, opptil et halvt minutt |
+| «Finner ikke filen kindle/kindle-weather.sh på serveren» på innstillingssiden | Mappen `kindle` mangler på webhotellet. Last opp hele mappen `server` |
+| «Værvarsel» står to ganger i biblioteket | En gammel fil ligger igjen i `documents`. Slett den du ikke bruker |
+| «Ingen forbindelse» på skjermen | En oppdatering feilet. Kindle viser den lagrede kopien og prøver igjen |
+| «Ingen værdata» på skjermen | Serveren får ikke kontakt med Meteorologisk institutt. Sjekk at kontakt er fylt inn |
+| Radarstripen sier «Ingen radardata» | Stedet har ikke radardekning, eller forespørselen feilet |
+| Trykk virker ikke | Se etter «touch controls active» i loggen. Mangler den, ble ikke berøringsskjermen funnet |
+| Trykk treffer feil fane | Din Kindle melder trykk i en annen målestokk enn skjermen. Juster områdene øverst i skriptet |
+| Sertifikatfeil fra curl i loggen | Kindle stoler ikke på HTTPS-sertifikatet til serveren. Bruk `http://` hvis webhotellet tilbyr det |
+| Skygger bygger seg opp | Senk «Full oppfrisking» på innstillingssiden |
+| «Får ikke kontakt med flytjenesten» | Serveren når ikke adsb.lol eller adsb.fi. Skjermen prøver igjen ved neste oppdatering |
+| Flykartet har land der det skal være vann, eller omvendt | Silhuetten lages ut fra fargene i kartet. Juster `WATER_BLUENESS` i `src/flightmap.php` og slett filene som begynner med `map_` i `cache` |
+| Flykartet viser bare en grov kystlinje | Serveren fikk ikke hentet kartet fra Kartverket eller OpenStreetMap. Den prøver igjen etter seks timer. Utenfor Norden er reservekystlinjen svært grov |
+| Glemt passordet | Slett `data/store.php` på serveren og sett det opp på nytt |
 
 ## Slik virker det
 
@@ -239,7 +394,12 @@ Meteorologisk institutt  ──JSON──▶  PHP-server  ──PNG──▶  Ki
 
 Kindle tegner ingenting selv. Alt det visuelle ligger på serveren, så du endrer en skjerm ved å redigere PHP, og Kindle viser den ved neste oppdatering.
 
-## Mappene i prosjektet
+## Utvikling
+
+### Mappene i prosjektet
+
+<details>
+<summary><b>Vis hele mappetreet</b></summary>
 
 ```
 server/                     bildeserveren (last opp denne mappen)
@@ -248,7 +408,7 @@ server/                     bildeserveren (last opp denne mappen)
   flights.php               flyskjermen «Fly over oss», som egen inngang
   config.example.php        mal for den valgfrie config.php (ikke i git)
   fonts/                    skriftene, med lisensene sine
-  icons/                    ikonsettene med lisenser, og månebildene
+  icons/                    ikonsettene med lisenser
   map/                      for flyskjermen: flyplasser, flyselskaper, og grove kystlinjer (Norden og verden) som reserve for kartet
   src/
     bootstrap.php           laster koden og innstillingene
@@ -276,14 +436,13 @@ tools/
   preview.php               tegner alle skjermene med eksempeldata
   sample-data.php           eksempeldataene den bruker
   build-icons.py            gjør de nedlastede ikonsettene om til PNG
-  build-moon.py             tegner månebildene fra et kart over måneoverflaten
   build-coast.py            lager den grove kystlinjen i server/map/
   build-airports.py         lager listen over flyplasser i server/map/
   build-airlines.py         lager listen over flyselskaper i server/map/
 docs/screenshots/           bildene i denne filen
 ```
 
-## Utvikling
+</details>
 
 ### Forhåndsvis uten Kindle
 
@@ -351,34 +510,9 @@ Kindle avgjør hva et trykk betyr ut fra faste områder på skjermen: hjørnet m
 - **Tidene:** «dro for ca. … siden» og «lander om ca. …» er anslag. Ingen åpne kilder oppgir virkelige avgangs- og ankomsttider, så de regnes ut fra avstanden flyet har lagt bak seg og har igjen, med vanlig marsjfart for flytypen (`flight_times()`).
 - **Ruten:** to åpne rutedatabaser spørres, først adsb.lol, så adsbdb.com. Flyselskapene bruker kallesignaler om igjen, så svarene kan være utdaterte. Derfor vises en rute bare når den kan stemme med hvor flyet er og hvilken vei det flyr (`route_is_plausible()`). Ellers står det «Ruten er ikke kjent».
 - **Flyplasser:** store og mellomstore flyplasser innen rekkevidde merkes på kartet med en liten svart firkant og koden sin, for eksempel TRF for Torp. Listen ligger i `server/map/airports.json`.
+- **Rekkevidde:** knappene til høyre for kartet (25, 50, 100 og 200 km, pluss rekkevidden fra innstillingene hvis den er en annen) bytter hvor stort område kartet viser. Valget står til du velger noe annet eller endrer rekkevidden på innstillingssiden. Første gang en rekkevidde brukes, lager serveren kartet for den, så det bildet kan ta noen sekunder lenger. Knappene vises ikke når berøring er låst.
 - **Trykk:** Kindle sender posisjonen til trykket (`?tap=x,y`). Serveren husker hvor hvert fly ble tegnet sist og velger det nærmeste. Valget står til flyet er ute av rekkevidde eller skjermen åpnes på nytt.
-- **Tegningene:** `AIRCRAFT_SHAPES` i `src/flights.php` sier hvilken tegning hver flytype får. Ukjente typer gjettes ut fra størrelsesklasse, fart og høyde. Selve tegningene ligger i `Canvas::plane()`.
-
-## Hvis noe ikke virker
-
-Start med statusrapporten: åpne `/?view=status` på serveren. Den viser hvor lang tid en skjerm tar å tegne og hvordan siste kontakt med Meteorologisk institutt gikk, uten å røpe stedet eller kontaktadressen din.
-
-Skriptet på Kindle fører logg i `kindle-weather/log.txt`, som du ser over USB. Den noterer hver oppdatering og hvert trykk med posisjon. Loggen er på engelsk.
-
-| Dette ser du | Sannsynlig årsak |
-| --- | --- |
-| «Ingen kontakt med serveren» ved første start | Skjermen viser adressen den prøvde. Er det `https://example.com/weather/`, kommer filen fra zip-filen: last den ned fra innstillingssiden i stedet. Er adressen riktig, er Wi-Fi av eller serveren nede |
-| Skjermen viser «Ingen forbindelse» om morgenen | Kindle kan miste Wi-Fi i løpet av natten. Skriptet ber den koble til igjen, og slår Wi-Fi av og på hvis det ikke hjelper. Se etter linjer med `wifi:` i loggen |
-| Usikker på hvilken versjon som kjører | Innstillingssiden viser serverens versjon og hvilken versjon Kindle kjører, og sier fra når de er ulike. «Ukjent» betyr at Kindle ikke har meldt fra ennå, eller kjører en fil fra før versjonsnumrene. Loggen på Kindle sier også `started (version …)` ved hver start. Lukk skjermen med krysset og start på nytt etter at du har byttet filen |
-| Skjermen blinker og går tilbake til biblioteket | Værskjermen ble stoppet av et trykk til på «Værvarsel» mens den startet. Trykk én gang og vent, opptil et halvt minutt |
-| «Finner ikke filen kindle/kindle-weather.sh på serveren» på innstillingssiden | Mappen `kindle` mangler på webhotellet. Last opp hele mappen `server` |
-| «Værvarsel» står to ganger i biblioteket | En gammel fil ligger igjen i `documents`. Slett den du ikke bruker |
-| «Ingen forbindelse» på skjermen | En oppdatering feilet. Kindle viser den lagrede kopien og prøver igjen |
-| «Ingen værdata» på skjermen | Serveren får ikke kontakt med Meteorologisk institutt. Sjekk at kontakt er fylt inn |
-| Radarstripen sier «Ingen radardata» | Stedet har ikke radardekning, eller forespørselen feilet |
-| Trykk virker ikke | Se etter «touch controls active» i loggen. Mangler den, ble ikke berøringsskjermen funnet |
-| Trykk treffer feil fane | Din Kindle melder trykk i en annen målestokk enn skjermen. Juster områdene øverst i skriptet |
-| Sertifikatfeil fra curl i loggen | Kindle stoler ikke på HTTPS-sertifikatet til serveren. Bruk `http://` hvis webhotellet tilbyr det |
-| Skygger bygger seg opp | Senk «Full oppfrisking» på innstillingssiden |
-| «Får ikke kontakt med flytjenesten» | Serveren når ikke adsb.lol eller adsb.fi. Skjermen prøver igjen hvert minutt |
-| Flykartet har land der det skal være vann, eller omvendt | Silhuetten lages ut fra fargene i kartet. Juster `WATER_BLUENESS` i `src/flightmap.php` og slett filene som begynner med `map_` i `cache` |
-| Flykartet viser bare en grov kystlinje | Serveren fikk ikke hentet kartet fra Kartverket eller OpenStreetMap. Den prøver igjen etter seks timer. Utenfor Norden er reservekystlinjen svært grov |
-| Glemt passordet | Slett `data/store.php` på serveren og sett det opp på nytt |
+- **Tegningene:** flyene tegnes sett ovenfra som fjorten familier av virkelige fly (A320, Boeing 737, langdistansefly med to og fire motorer, regionale jetfly, jetfly med motorer bak, forretningsjet, ATR, Dash 8, små tomotors propellfly, firemotors transportfly, småfly, jagerfly og helikopter), i riktige proporsjoner og riktig størrelse i forhold til hverandre. `AIRCRAFT_SHAPES` i `src/flights.php` sier hvilken tegning hver flytype får, og målene står i `AIRCRAFT` i `src/Canvas.php`. Ukjente typer gjettes ut fra størrelsesklasse, fart og høyde. Flyet du har valgt, tegnes større og med en ring rundt.
 
 ## Kjente begrensninger
 
@@ -411,7 +545,6 @@ Skriptet på Kindle fører logg i `kindle-weather/log.txt`, som du ser over USB.
 - Nordlysvarsel: Kp-varsel fra [NOAA Space Weather Prediction Center](https://www.swpc.noaa.gov/). Kontaktadressen sendes ikke til NOAA.
 - Skrifter: [Inter](https://rsms.me/inter/), [Atkinson Hyperlegible](https://www.brailleinstitute.org/freefont/), [Poppins](https://github.com/itfoundry/Poppins), [Barlow](https://github.com/jpt/barlow), [Spectral](https://github.com/productiontype/Spectral) og [IBM Plex](https://github.com/IBM/plex), alle under SIL Open Font License. Lisenstekstene ligger i `server/fonts/`.
 - Ikoner: [Yr weather icons](https://github.com/metno/weathericons) fra NRK og Meteorologisk institutt (MIT), [Meteocons](https://github.com/basmilius/weather-icons) av Bas Milius (MIT) og [Weather Icons](https://github.com/erikflowers/weather-icons) av Erik Flowers (SIL OFL). Lisenstekstene ligger i hver mappe under `server/icons/`.
-- Månebilder tegnet fra et kart over måneoverflaten basert på bilder fra NASA, slik det følger med [three.js](https://github.com/mrdoob/three.js) (`examples/textures/planets/moon_1024.jpg`).
 - Jailbreak og støtte for «scriptlets» fra miljøet rundt [Kindle Modding](https://kindlemodding.org/).
 
 ## Lisens

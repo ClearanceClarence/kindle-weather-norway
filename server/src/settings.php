@@ -52,15 +52,20 @@ const SETTING_DEFAULTS = [
     // Tabs along the bottom, in order, and the one shown first.
     'tabs'               => ['now', 'big', 'graph', 'week', 'hours'],
     'default_view'       => 'now',
+    'touch_lock'         => false,   // only the close button reacts to touch; for a display that mostly hangs still
+    'log_upload'         => true,    // the Kindle sends its newest log lines here, for the admin page
+    'lock_page_dots'     => false,   // with the touch lock on, still show the page dots on the hour-by-hour tab
     'rotate'             => false,   // show the next tab at every refresh
     'rotate_flights'     => false,   // the flight screen takes a turn in the rotation too
+    'rotate_minutes'     => 0,       // minutes between tab changes while rotating; 0 = at every refresh
     // Settings the Kindle reads on every refresh (see device_settings_text).
     'interval'           => 10,      // minutes between refreshes
     'quiet_start'        => 0,       // quiet hours, 24-hour clock; equal = off
-    'quiet_end'          => 6,
+    'quiet_end'          => 7,
     'full_refresh_every' => 6,       // every Nth refresh flashes the screen
     'flights'            => true,    // show the button for the flight screen
     'flight_radius'      => 50,      // how far the flight screen looks, in km
+    'flight_interval'    => 30,      // seconds between refreshes while the flight screen is showing
     'flight_home'        => true,    // mark home on the flight map with a house; false = a small ring
     'flight_airports'    => true,    // show airports on the flight map
     'aurora'             => true,    // show a notice when northern lights are possible
@@ -182,10 +187,15 @@ function validate_settings(array $input, array &$errors, array $fonts = FONTS): 
     $out['light_level']        = $int('light_level', 0, 24, 'Lysstyrke');
     $out['flights']            = !empty($input['flights']);
     $out['rotate']             = !empty($input['rotate']);
+    $out['touch_lock']         = !empty($input['touch_lock']);
+    $out['lock_page_dots']     = !empty($input['lock_page_dots']);
+    $out['log_upload']         = !empty($input['log_upload']);
     $out['rotate_flights']     = !empty($input['rotate_flights']);
+    $out['rotate_minutes']     = $int('rotate_minutes', 0, 60, 'Minutter mellom fanebytte');
     $out['flight_home']        = !empty($input['flight_home']);
     $out['flight_airports']    = !empty($input['flight_airports']);
     $out['flight_radius']      = $int('flight_radius', 10, 200, 'Rekkevidde for fly');
+    $out['flight_interval']    = $int('flight_interval', 30, 600, 'Sekunder mellom flyoppdateringer');
     $out['aurora']             = !empty($input['aurora']);
     $out['aurora_kp']          = $int('aurora_kp', 3, 9, 'Kp-grense');
     $out['light_from']         = $int('light_from', 0, 24, 'Lys fra');
@@ -213,7 +223,11 @@ function device_settings_text(array $config): string
         'LIGHT_CHARGING'     => $config['light_charging'],
         'FLIGHTS'            => $config['flights'] ? 1 : 0,
         'ROTATE'             => $config['rotate'] ? 1 : 0,
+        'TOUCH_LOCK'         => $config['touch_lock'] ? 1 : 0,
         'ROTATE_FLIGHTS'     => $config['rotate_flights'] ? 1 : 0,
+        'ROTATE_MIN'         => $config['rotate_minutes'],
+        'LOG_UPLOAD'         => $config['log_upload'] ? 1 : 0,
+        'FLIGHT_INTERVAL_SEC' => $config['flight_interval'],
         'LANGUAGE'           => $config['language'],
     ];
     $text = '';

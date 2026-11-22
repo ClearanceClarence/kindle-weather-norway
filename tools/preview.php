@@ -56,12 +56,17 @@ $screens = [
     'hours-2'     => ['view=hours&page=1&batt=84&x=1', false],
     'hours-3'     => ['view=hours&page=2&batt=84&x=1', false],
     'alert'       => ['view=now&batt=84&x=1', true],
+    'farevarsel'  => ['view=alert&batt=84&x=1', true],
     'aurora'      => ['view=now&batt=84&x=1', 'aurora'],
     'low-battery' => ['view=now&batt=12&x=1', false],
     'night'       => ['view=night&wake=06:00&batt=84&x=1', false],
     'offline'     => ['view=offline&interval=10&batt=84&x=1', false],
     'closing'     => ['view=closing', false],
 ];
+
+// As if a Kindle with the current script had been in touch, so the screens carry its version.
+is_dir($config['cache_dir']) || mkdir($config['cache_dir'], 0700, true);
+kindle_version($config, script_version($root . '/server'));
 
 foreach ($screens as $name => [$queryString, $alert]) {
     write_sample_data($config, $alert === true, $alert === 'aurora');

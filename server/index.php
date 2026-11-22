@@ -11,7 +11,10 @@ declare(strict_types=1);
  *   /                 the default screen
  *   /?view=graph      another screen; see src/views.php for the list
  *   /?batt=84&x=1     with a battery indicator and touch controls
- *   /?view=settings   the Kindle's settings, as text (see src/settings.php)
+ *   /?view=settings   the Kindle's settings, as text (see src/settings.php),
+ *                     how many weather alerts are in force, and, when the
+ *                     flight screen is part of the rotation, how many aircraft are in range
+ *   /?view=log        (POST) the Kindle's newest log lines, for the admin page
  *
  * All parameters are described in src/app.php. Settings are changed on the
  * admin page, admin.php.
@@ -33,6 +36,17 @@ try {
         header('Cache-Control: no-store');
         kindle_version($config, is_string($_GET['ver'] ?? null) ? $_GET['ver'] : null);
         echo device_settings_text($config);
+        echo 'ALERT=' . alert_count($config) . "\n";
+        if ($config['flights'] && $config['rotate'] && $config['rotate_flights']) {
+            echo 'AIRCRAFT=' . (flight_count($config) ?? 0) . "\n";
+        }
+        clean_cache($config);
+        exit;
+    }
+    if (($_GET['view'] ?? '') === 'log' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+        header('Content-Type: text/plain; charset=utf-8');
+        header('Cache-Control: no-store');
+        store_kindle_log($config, (string) file_get_contents('php://input', false, null, 0, KINDLE_LOG_MAX_BYTES));
         exit;
     }
     if (($_GET['view'] ?? '') === 'status') {

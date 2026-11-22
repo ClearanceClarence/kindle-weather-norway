@@ -110,6 +110,7 @@ function hour_rows(array $byTime, array $current): array
         }
         $entry = $byTime[$time];
         $rows[] = [
+            't'     => $time,
             'hour'  => date('H', $time),
             'day'   => t(WEEKDAYS_SHORT[(int) date('w', $time)]),
             'sym'   => parse_symbol($entry['sym1']),
@@ -154,6 +155,7 @@ function next_hours(array $byTime, array $current): array
             'sym'  => parse_symbol($entry['sym1'] ?? $entry['sym6']),
             'temp' => fmt_temp($entry['temp']),
             'mm'   => fmt_mm($mm),
+            'mmRaw' => $mm,
             'pop'  => $pop === null ? '' : (int) (round($pop / 5) * 5) . ' %',
         ];
     }
@@ -238,8 +240,9 @@ function summarize_day(array $series, int $now, int $offset): ?array
  * When the sun rises and sets during the hours the meteogram covers, so it
  * can shade the night.
  *
- * @return array{dark: bool, events: list<array{t: int, up: bool}>} whether
- *         the sun is down at the first hour, then each sunrise (up) and sunset
+ * @return array{dark: bool, events: list<array{t: int, up: bool}>, shades: list<array{from: int, to: int, depth: int}>}
+ *         whether the sun is down at the first hour, then each sunrise (up)
+ *         and sunset, then the stretches with the sun down (see sun_shades())
  */
 function graph_sun(array $points, array $config): array
 {
@@ -268,7 +271,70 @@ function graph_sun(array $points, array $config): array
     foreach ($events as $time => $up) {
         $list[] = ['t' => $time, 'up' => $up];
     }
-    return ['dark' => $dark, 'events' => $list];
+    return ['dark' => $dark, 'events' => $list, 'shades' => sun_shades($from, $to, $config)];
+}
+
+// How far down the sun is, in three steps. The keys are the pairs
+// date_sun_info() gives the start and end of each step by.
+const SUN_UP = 0;
+const CIVIL_TWILIGHT = 1;        // up to 6 degrees down: still light outside
+const NAUTICAL_TWILIGHT = 2;     // 6 to 12 degrees down: dusk, the sky still glows
+const NIGHT = 3;                 // more than 12 degrees down: dark
+const SUN_STEPS = [
+    SUN_UP            => ['sunrise', 'sunset'],
+    CIVIL_TWILIGHT    => ['civil_twilight_begin', 'civil_twilight_end'],
+    NAUTICAL_TWILIGHT => ['nautical_twilight_begin', 'nautical_twilight_end'],
+];
+
+/**
+ * The stretches between $from and $to when the sun is down, each with how
+ * deep the twilight is, so the meteogram can shade a light summer night
+ * differently from a dark winter one.
+ *
+ * @return list<array{from: int, to: int, depth: int}> depth is CIVIL_TWILIGHT, NAUTICAL_TWILIGHT or NIGHT
+ */
+function sun_shades(int $from, int $to, array $config): array
+{
+    // Every time the sun passes one of the three limits, with the depth that starts there.
+    $changes = [];
+    for ($day = $from - 86400; $day <= $to + 86400; $day += 86400) {
+        $sun = date_sun_info($day, $config['lat'], $config['lon']);
+        foreach (SUN_STEPS as $depth => [$morning, $evening]) {
+            if (is_int($sun[$morning]) && $sun[$morning] > $from && $sun[$morning] < $to) {
+                $changes[$sun[$morning]] = $depth;
+            }
+            if (is_int($sun[$evening]) && $sun[$evening] > $from && $sun[$evening] < $to) {
+                $changes[$sun[$evening]] = $depth + 1;
+            }
+        }
+    }
+    ksort($changes);
+
+    $shades = [];
+    $depth = sun_depth($from, $config);
+    $start = $from;
+    foreach ($changes + [$to => SUN_UP] as $time => $next) {
+        if ($depth !== SUN_UP && $time > $start) {
+            $shades[] = ['from' => $start, 'to' => $time, 'depth' => $depth];
+        }
+        $depth = $next;
+        $start = $time;
+    }
+    return $shades;
+}
+
+/** How far down the sun is at $time: SUN_UP, CIVIL_TWILIGHT, NAUTICAL_TWILIGHT or NIGHT. */
+function sun_depth(int $time, array $config): int
+{
+    $sun = date_sun_info($time, $config['lat'], $config['lon']);
+    foreach (SUN_STEPS as $depth => [$morning, $evening]) {
+        $alwaysAbove = $sun[$morning] === true;
+        $aboveNow = is_int($sun[$morning]) && is_int($sun[$evening]) && $time >= $sun[$morning] && $time <= $sun[$evening];
+        if ($alwaysAbove || $aboveNow) {
+            return $depth;
+        }
+    }
+    return NIGHT;
 }
 
 /** Sunrise and sunset, calculated locally (no request to MET). */
@@ -477,11 +543,16 @@ function build_aurora(?array $kpSteps, array $byTime, array $config): ?array
     ];
 }
 
-/** Picks the most serious alert in force and words it for the banner. */
-function build_alert(?array $alerts): ?array
+/**
+ * The weather alerts in force or coming, the most serious first. Each has
+ * 'text' and 'when' for the banner, and the fuller texts for the alert screen.
+ *
+ * @return list<array{level: int, color: string, name: string, text: string, when: string, from: int, to: int, area: string, detail: string, advice: string, effects: string}>
+ */
+function build_alerts(?array $alerts): array
 {
     $now = time();
-    $best = null;
+    $found = [];
     foreach ($alerts['features'] ?? [] as $feature) {
         $properties = $feature['properties'] ?? [];
         $color = strtolower((string) ($properties['riskMatrixColor'] ?? ''));
@@ -505,13 +576,29 @@ function build_alert(?array $alerts): ?array
         } elseif ($end > 0) {
             $when = t('til ') . t(WEEKDAYS_SHORT[(int) date('w', $end)]) . ' ' . date('H:i', $end);
         }
-        if ($best === null || $level > $best['level']) {
-            $best = [
-                'level' => $level,
-                'text'  => ['', t('Gult'), t('Oransje'), t('Rødt')][$level] . t(' farevarsel: ') . $name,
-                'when'  => $when,
-            ];
-        }
+        $colorName = ['', t('Gult'), t('Oransje'), t('Rødt')][$level];
+        $plain = fn(string $key) => trim((string) preg_replace('/\s+/u', ' ', (string) ($properties[$key] ?? '')));
+        $found[] = [
+            'level'   => $level,
+            'color'   => $colorName,
+            'name'    => $name,
+            'text'    => $colorName . t(' farevarsel: ') . $name,
+            'when'    => $when,
+            'from'    => $start,
+            'to'      => $end,
+            'area'    => $plain('area'),
+            'detail'  => $plain('description'),
+            'advice'  => $plain('instruction'),
+            'effects' => $plain('consequences'),
+        ];
     }
-    return $best;
+    // The most serious first; among equals, the one that starts first.
+    usort($found, fn(array $a, array $b) => [$b['level'], $a['from']] <=> [$a['level'], $b['from']]);
+    return $found;
+}
+
+/** The most serious alert, for the banner, or null when there is none. */
+function build_alert(?array $alerts): ?array
+{
+    return build_alerts($alerts)[0] ?? null;
 }

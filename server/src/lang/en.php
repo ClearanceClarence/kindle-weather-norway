@@ -114,7 +114,6 @@ return [
     '. minutt' => ' minutes',
     'Sist kjente varsel' => 'Last known forecast',
     'hentet kl. ' => 'fetched at ',
-    'Timene framover' => 'The hours ahead',
     'Takk for nå' => 'Goodbye for now',
     'Lukker værvarselet' => 'Closing the weather display',
     'Kindle starter opp igjen om et halvt minutt' => 'The Kindle will be back in half a minute',
@@ -123,8 +122,6 @@ return [
     'Meteorologisk institutt.' => 'MET Norway.',
     'Værvarsel' => 'Weather display',
     'Stedet er ikke satt opp ennå.' => 'The location is not set up yet.',
-    'Åpne /admin.php på nettstedet' => 'Open /admin.php on the website',
-    'i en nettleser for å komme i gang.' => 'in a browser to get started.',
 
     // Flights
     'Fly over oss' => 'Flights overhead',
@@ -156,7 +153,7 @@ return [
     'Småfly' => 'Light aircraft', 'Jagerfly' => 'Fighter jet', 'Helikopter' => 'Helicopter',
 
     // Messages on the admin page (the page's fixed texts are in admin.en.php)
-    'Versjon: server ' => 'Version: server ', ' · Kindle kjører ' => ' · the Kindle runs ', 'ukjent' => 'unknown',
+    'ukjent' => 'unknown',
     'Kindle kjører ikke samme versjon som filen her. Last ned filen på nytt, kopier den til Kindle, og start skjermen på nytt.' => 'The Kindle is not running the same version as the file here. Download the file again, copy it to the Kindle, and restart the display.',
     'Skjemaet var utløpt. Prøv igjen.' => 'The form had expired. Try again.',
     'Passordet må ha minst ' => 'The password must have at least ',
@@ -184,7 +181,7 @@ return [
     '%s må være et tall mellom -%d og %d.' => '%s must be a number between -%d and %d.',
     'Breddegrad' => 'Latitude', 'Lengdegrad' => 'Longitude', 'Oppdatering' => 'Refresh interval',
     'Stilletid fra' => 'Quiet hours from', 'Stilletid til' => 'Quiet hours until', 'Full oppfrisking' => 'Full refresh',
-    'Lysstyrke' => 'Light level', 'Rekkevidde for fly' => 'Flight range', 'Kp-grense' => 'Kp level', 'Lys fra' => 'Light from', 'Lys ved lading' => 'Light while charging', 'Lys til' => 'Light until',
+    'Lysstyrke' => 'Light level', 'Rekkevidde for fly' => 'Flight range', 'Sekunder mellom flyoppdateringer' => 'Seconds between flight refreshes', 'Kp-grense' => 'Kp level', 'Lys fra' => 'Light from', 'Lys ved lading' => 'Light while charging', 'Minutter mellom fanebytte' => 'Minutes between tab changes', 'Lys til' => 'Light until',
     'Stedsnavn mangler.' => 'The place name is missing.',
     'Kontakt mangler. Meteorologisk institutt krever e-post eller nettsted.' => 'The contact is missing. MET Norway requires an email address or a website.',
     'Ukjent ikonsett.' => 'Unknown icon set.',
@@ -205,4 +202,18 @@ return [
     '». Gi PHP skrivetilgang til mappen der index.php ligger.' => '". Give PHP write access to the folder where index.php is.',
     'Strek' => 'Outline', 'Strek med gråtone' => 'Outline with gray fill', 'Yr (Meteorologisk institutt)' => 'Yr (MET Norway)',
     'Meteocons, to toner' => 'Meteocons, two-tone', 'Kraftig' => 'Bold',
+    'Mottatt %s' => 'Received %s',
+    'I morgen' => 'Tomorrow',
+    'Lyst fra' => 'Light from', 'Mørkt fra' => 'Dark from',
+    'Skjermen prøver igjen av seg selv' => 'The display tries again by itself',
+    'Åpne denne adressen i en nettleser:' => 'Open this address in a browser:',
+    ' fly' => ' aircraft', 'Rekkevidde' => 'Range',
+    'Ingen farevarsler nå' => 'No weather alerts now',
+    'Det er ikke sendt ut farevarsel for stedet ditt.' => 'No alert has been issued for your location.',
+    'Kilde: Meteorologisk institutt' => 'Source: MET Norway',
+    ' farevarsel' => ' alert', 'Nivå ' => 'Level ', ' av ' => ' of ',
+    'sveip for neste' => 'swipe for the next',
+    'Gjelder' => 'In force', 'Område' => 'Area',
+    'Hva skjer' => 'What to expect', 'Råd' => 'Advice', 'Konsekvenser' => 'Consequences',
+    'Server ' => 'Server ',
 ];

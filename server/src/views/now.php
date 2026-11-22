@@ -6,7 +6,8 @@ declare(strict_types=1);
  * "Nå": everything on one screen.
  *
  * Top to bottom: current conditions; wind, rain and sun cells; a radar strip
- * for the next 90 minutes; six 3-hour steps; one line about tomorrow.
+ * for the next 90 minutes; six 3-hour steps (dry ones show no amount); a row
+ * about tomorrow.
  *
  * When a weather alert is in force, aurora is possible or the battery is low, a banner goes in
  * right under the header. Everything below moves down to make room, and the
@@ -14,6 +15,8 @@ declare(strict_types=1);
  */
 
 const NOW_BANNER_SHIFT = 72;      // how far a banner pushes the rest of the screen down
+const NOW_TALL_BANNER = 96;       // a weather alert with a description gets a second line ...
+const NOW_TALL_BANNER_SHIFT = 98; // ... and pushes the screen this far, which is all there is room for
 
 // Where each part of the screen sits (y positions) when there is no banner.
 const NOW = [
@@ -24,7 +27,8 @@ const NOW = [
 function render_now(array $model, array $request, array $config): string
 {
     $canvas = new Canvas($config['width'], $config['height'], $config['font_dir']);
-    draw_header($canvas, $model['place'], $model['date'], $request['batt'], $request['touch'], $model['alert'] !== null);
+    // No warning triangle in the header here: the alert banner sits right under it.
+    draw_header($canvas, $model['place'], $model['date'], $request['batt'], $request['touch']);
 
     // One banner at a time: a weather alert first, then an aurora notice,
     // then a low battery (which the header also shows).
@@ -32,8 +36,9 @@ function render_now(array $model, array $request, array $config): string
     $at = NOW;
     $dy = 0;
     if ($banner !== null) {
-        draw_alert($canvas, $banner, 158, 62);
-        $dy = NOW_BANNER_SHIFT;
+        $tall = ($banner['detail'] ?? '') !== '';
+        draw_alert($canvas, $banner, 158, $tall ? NOW_TALL_BANNER : 62);
+        $dy = $tall ? NOW_TALL_BANNER_SHIFT : NOW_BANNER_SHIFT;
     }
     $heroY = $dy + $at['hero'];
 
@@ -54,7 +59,7 @@ function render_now(array $model, array $request, array $config): string
     $canvas->text($label, LEFT, 480 + $heroY, $size, 'Bold', INK, 'left', 'baseline');
     $canvas->text($model['range'], RIGHT, 480 + $heroY, 46, 'Medium', INK, 'right', 'baseline');
 
-    // Wind (with gusts and a pointer for the direction), rain, sun (with UV index and moon phase).
+    // Wind (with gusts and a pointer for the direction), rain, sun (with UV index).
     $canvas->rect(LEFT, $at['line1'] + $dy, CONTENT, 3, INK);
     $canvas->rect(LEFT, $at['line2'] + $dy, CONTENT, 3, INK);
     $colW = CONTENT / 3;
@@ -79,14 +84,6 @@ function render_now(array $model, array $request, array $config): string
         }
         $labelSize = $canvas->fit($label, 30, 'Medium', $room);
         $canvas->text($label, $x, $labelY, $labelSize, 'Medium', GRAY);
-        if ($i === 2) {
-            // Moon phase, with its name when there is room for it.
-            $canvas->moon($right - 17, $labelY, 17, $model['moon']['fraction']);
-            $free = $right - 44 - ($x + $canvas->textWidth($label, $labelSize, 'Medium') + 18);
-            if ($canvas->textWidth($model['moon']['name'], 22, 'Medium') <= $free) {
-                $canvas->text($model['moon']['name'], $right - 44, $labelY, 22, 'Medium', GRAY, 'right');
-            }
-        }
         $canvas->text($value, $x, $valueY, $canvas->fit($value, 48, 'Bold', $room), 'Bold');
     }
 
@@ -102,17 +99,28 @@ function render_now(array $model, array $request, array $config): string
         $canvas->text($hour['hour'], $cx, $at['hour'] + $dy, 34, 'Medium', GRAY, 'center');
         $canvas->icon($hour['sym']['icon'], $cx - 42, $at['icon'] + $dy, 84, 1.8);
         $canvas->text($hour['temp'], $cx, $at['temp'] + $dy, 50, 'Bold', INK, 'center');
-        $canvas->text($hour['mm'], $cx, $at['mm'] + $dy, 28, 'Medium', GRAY, 'center');
+        if ($hour['mmRaw'] < 0.05) {
+            continue;                    // dry: nothing to say
+        }
+        $canvas->text($hour['mm'], $cx, $at['mm'] + $dy, 28, 'Bold', INK, 'center');
         if ($hour['pop'] !== '') {
             $canvas->text($hour['pop'], $cx, $at['pop'] + $dy, 26, 'Medium', GRAY, 'center');
         }
     }
 
-    // Next days: one fewer when a banner has taken a row's worth of space.
-    // Tomorrow in one line; the Uke tab has the days ahead. A banner takes its place.
+    // Tomorrow as one row; the Uke tab has the days ahead. A banner takes its place.
     if ($model['tomorrow'] !== '' && $banner === null) {
-        $canvas->rect(LEFT, $at['tomorrow'] - 46, CONTENT, 2, LINE);
-        $canvas->text($model['tomorrow'], LEFT + CONTENT / 2, $at['tomorrow'], $canvas->fit($model['tomorrow'], 38, 'Medium', CONTENT), 'Medium', INK, 'center');
+        $day = $model['daily'][0];
+        $y = $at['tomorrow'];
+        $canvas->rect(LEFT, $y - 46, CONTENT, 3, INK);
+        $canvas->text(t('I morgen'), LEFT, $y, 38, 'Bold');
+        $iconX = LEFT + $canvas->textWidth(t('I morgen'), 38, 'Bold') + 24;
+        $canvas->icon($day['sym']['icon'], $iconX, $y - 30, 60, 1.8);
+        $canvas->text($day['sym']['short'], $iconX + 78, $y, 38, 'Medium');
+        $canvas->text($day['temps'], RIGHT, $y, 40, 'Bold', INK, 'right');
+        if ($day['mmRaw'] >= 0.05) {
+            $canvas->text($day['mm'], RIGHT - $canvas->textWidth($day['temps'], 40, 'Bold') - 30, $y, 30, 'Medium', GRAY, 'right');
+        }
     }
     draw_footer($canvas, $model['updated'], $request['touch'], 'now', $model['stale']);
     return $canvas->png();

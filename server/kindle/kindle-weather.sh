@@ -60,7 +60,8 @@ LANGUAGE=no
 # The flight screen ("Fly over oss"), opened with the plane button at the
 # right end of the tab bar. FLIGHTS is normally set on the admin page.
 FLIGHTS=1                  # 1 = show the plane button
-FLIGHT_INTERVAL_SEC=60     # seconds between refreshes while the flight screen is open
+FLIGHT_INTERVAL_SEC=30     # seconds between refreshes while the flight screen is showing
+FLIGHT_FLASH_SEC=600       # the flight screen flashes this seldom, to clear ghosting; other refreshes are quiet
 FLIGHT_TIMEOUT_MIN=15      # go back to the weather by itself after this long
 
 # Rotation: 1 = each scheduled refresh shows the next tab instead of the same
@@ -68,6 +69,12 @@ FLIGHT_TIMEOUT_MIN=15      # go back to the weather by itself after this long
 # Normally set on the admin page.
 ROTATE=0
 ROTATE_FLIGHTS=0
+ROTATE_MIN=0               # minutes between tab changes while rotating; 0 = at every refresh
+
+# Touch lock: 1 = only the close button reacts to touch. For a display that
+# mostly hangs still. Normally set on the admin page.
+TOUCH_LOCK=0
+LOG_UPLOAD=1                        # 1 = send the newest log lines to the server, for the admin page
 
 # Design shown on first start. After that the Kindle remembers the tab you
 # picked last.
@@ -77,7 +84,7 @@ DEFAULT_VIEW=now
 # screen with the coming day's weather and stops refreshing. Set both to the
 # same number to turn quiet hours off.
 QUIET_START=0
-QUIET_END=6
+QUIET_END=7
 
 # A full refresh flashes the screen black and white, which clears ghosting.
 # Other refreshes update quietly. 1 = flash every time.
@@ -107,6 +114,7 @@ DIR=/mnt/us/kindle-weather              # images, the log and your settings (vis
 [ -f "$DIR/settings.sh" ] && . "$DIR/settings.sh"
 
 LOG="$DIR/log.txt"
+LOG_UPLOAD_LINES=200
 RUN=/var/tmp/kindle-weather.sh          # the running copy of this script
 PIDFILE=/var/tmp/kindle-weather.pid
 
@@ -117,11 +125,16 @@ CLOSE_MAX_Y=220                     # ... and above this
 TABS_MIN_Y=1310                     # tab bar: below this
 TABS_LEFT=64                        # the tab bar starts here ...
 TABS_WIDTH=944                      # ... and is this wide
-SCRIPT_VERSION=v20261116.3          # vYYYYMMDD, the release date; written to the log and reported to the server
+SCRIPT_VERSION=v20261122            # vYYYYMMDD, the release date; written to the log and reported to the server
 POWER_SUPPLIES=/sys/class/power_supply   # where the kernel lists the battery and chargers
 SWIPE_MIN=150                       # a finger must move this far up or down to count as a swipe
 FLIGHT_BTN_WIDTH=92                 # the round plane button and the gap before it, at the bar's right end
 REFRESH_MAX_Y=760                   # tap-to-refresh: between the header and this
+ALERT_HEADER_MAX_Y=150              # weather alert: the place name and its triangle are above this ...
+ALERT_HEADER_MAX_X=500              # ... and left of this
+ALERT_NOW_MAX_Y=262                 # the alert banner on Nå ends here
+ALERT_BIG_MIN_Y=930                 # the alert banner on Stor is between this ...
+ALERT_BIG_MAX_Y=1012                # ... and this
 
 # ==============================================================================
 # 2. Helpers
@@ -200,6 +213,10 @@ fetch() {
 # scheduled refreshes alike) to clear ghosting.
 DRAWS=0
 show() {
+    if [ "$2" = quiet ]; then
+        out=$(eips -g "$1" 2>&1) || log "eips failed: $out"
+        return
+    fi
     DRAWS=$((DRAWS + 1))
     if [ "$2" = full ] || [ "$FULL_REFRESH_EVERY" -le 1 ] || [ $((DRAWS % FULL_REFRESH_EVERY)) -eq 0 ]; then
         out=$(eips -f -g "$1" 2>&1) || log "eips failed: $out"
@@ -255,11 +272,29 @@ load_server_settings() {
                     FLIGHTS)            FLIGHTS=$value ;;
                     ROTATE)             ROTATE=$value ;;
                     ROTATE_FLIGHTS)     ROTATE_FLIGHTS=$value ;;
+                    ROTATE_MIN)         ROTATE_MIN=$value ;;
+                    TOUCH_LOCK)         TOUCH_LOCK=$value ;;
+                    LOG_UPLOAD)         LOG_UPLOAD=$value ;;
+                    FLIGHT_INTERVAL_SEC) [ "$value" -ge 10 ] && FLIGHT_INTERVAL_SEC=$value ;;
                 esac
                 ;;
         esac
     done < "$file.tmp"
     mv "$file.tmp" "$file"
+}
+
+# Sends the newest log lines to the server, where the admin page shows them.
+# A failed upload is not logged: the next refresh sends the same lines again.
+send_log() {
+    [ "$LOG_UPLOAD" = 1 ] || return 0
+    tail -n "$LOG_UPLOAD_LINES" "$LOG" > "$LOG.send" 2>/dev/null || return 0
+    if command -v curl >/dev/null 2>&1; then
+        curl -fsS -m 30 -o /dev/null -H 'Content-Type: text/plain' --data-binary "@$LOG.send" "$SERVER_URL?view=log" 2>/dev/null
+    else
+        wget -q -T 30 -O /dev/null --post-file="$LOG.send" "$SERVER_URL?view=log" 2>/dev/null
+    fi
+    rm -f "$LOG.send"
+    return 0
 }
 
 # Prints the query string every request shares: battery and touch controls.
@@ -289,6 +324,55 @@ load_view() {
             [0-9]) PAGE=$(cat "$DIR/page") ;;
         esac
     fi
+    # The weather alert screen lies on top of whichever tab is chosen.
+    if in_alert; then
+        VIEW=alert
+        PAGE=$(alert_page)
+    fi
+}
+
+# True while the weather alert screen is open. The file "alert" holds which
+# alert is shown (0 = the most serious).
+in_alert() {
+    [ -f "$DIR/alert" ]
+}
+
+alert_page() {
+    case "$(cat "$DIR/alert" 2>/dev/null)" in
+        [0-9]) cat "$DIR/alert" ;;
+        *)     echo 0 ;;
+    esac
+}
+
+# How many weather alerts are in force, from the server's last answer.
+alert_count() {
+    count=$(sed -n 's/^ALERT=\([0-9]\)$/\1/p' "$DIR/server-settings.txt" 2>/dev/null)
+    echo "${count:-0}"
+}
+
+# True when a tap at ($1, $2) is on something that shows a weather alert:
+# the place name with its warning triangle, or the banner on Nå or Stor.
+on_alert_mark() {
+    [ "$2" -le "$ALERT_HEADER_MAX_Y" ] && [ "$1" -le "$ALERT_HEADER_MAX_X" ] && return 0
+    shown=$(cat "$DIR/view" 2>/dev/null)
+    case "${shown:-$DEFAULT_VIEW}" in
+        big) [ "$2" -ge "$ALERT_BIG_MIN_Y" ] && [ "$2" -le "$ALERT_BIG_MAX_Y" ] ;;
+        now) [ "$2" -gt "$ALERT_HEADER_MAX_Y" ] && [ "$2" -le "$ALERT_NOW_MAX_Y" ] ;;
+        *)   return 1 ;;
+    esac
+}
+
+# Moves to the next ("next", "cycle") or previous ("prev") weather alert.
+turn_alert() {
+    count=$(alert_count)
+    [ "$count" -gt 1 ] || return
+    current=$(alert_page)
+    case "$1" in
+        prev) new=$(( (current + count - 1) % count )) ;;
+        *)    new=$(( (current + 1) % count )) ;;
+    esac
+    echo "$new" > "$DIR/alert"
+    kill -USR1 "$MAIN_PID"
 }
 
 # True while the flight screen is open. The file "mode" holds when it was opened.
@@ -298,6 +382,7 @@ in_flights() {
 
 # Shows the flight screen. A tap position waiting in the file "tap" is
 # passed on, so the server can select the aircraft under the finger.
+FLIGHT_FLASHED=0
 refresh_flights() {
     base=${SERVER_URL%index.php}
     case "$base" in */) ;; *) base="$base/" ;; esac
@@ -305,6 +390,7 @@ refresh_flights() {
     if [ -f "$DIR/flights_open" ]; then
         rm -f "$DIR/flights_open"
         query="$query&open=1"
+        FLIGHT_FLASHED=0            # flash once when the screen opens
     fi
     if [ -f "$DIR/tap" ]; then
         tap=$(cat "$DIR/tap")
@@ -315,7 +401,14 @@ refresh_flights() {
         esac
     fi
     if fetch "${base}flights.php?$query" "$DIR/flights.png"; then
-        show "$DIR/flights.png"
+        # The flight screen is redrawn often, so it does not flash, apart
+        # from once every FLIGHT_FLASH_SEC to clear ghosting.
+        if [ $(( $(date +%s) - FLIGHT_FLASHED )) -ge "$FLIGHT_FLASH_SEC" ]; then
+            FLIGHT_FLASHED=$(date +%s)
+            show "$DIR/flights.png" full
+        else
+            show "$DIR/flights.png" quiet
+        fi
         STATE=flights
         log "refreshed flights"
         return 0
@@ -496,6 +589,15 @@ nth_tab() {
     echo "$1"
 }
 
+# True when the touch lock is on. Read the same way as flights_on below.
+touch_locked() {
+    if [ -f "$DIR/server-settings.txt" ]; then
+        grep -q '^TOUCH_LOCK=1$' "$DIR/server-settings.txt"
+    else
+        [ "$TOUCH_LOCK" = 1 ]
+    fi
+}
+
 # True when the plane button is switched on. The touch watcher runs beside
 # the main loop, so it reads the setting from the server's last answer.
 flights_on() {
@@ -514,6 +616,8 @@ handle_tap() {
     if [ "$1" -ge "$CLOSE_MIN_X" ] && [ "$2" -le "$CLOSE_MAX_Y" ]; then
         log "close button tapped"
         kill "$MAIN_PID"
+    elif touch_locked; then
+        :                               # nothing but the close button reacts
     elif in_flights; then
         if [ "$2" -ge "$TABS_MIN_Y" ]; then
             # Bottom bar: everything but the plane button leads back to the weather.
@@ -522,6 +626,18 @@ handle_tap() {
             # On the map or the card: let the server pick the aircraft under the finger.
             echo "$1,$2" > "$DIR/tap"
         fi
+        kill -USR1 "$MAIN_PID"
+    elif in_alert; then
+        # The bottom bar leads back to the weather; anywhere else shows the next alert.
+        if [ "$2" -ge "$TABS_MIN_Y" ]; then
+            rm -f "$DIR/alert"
+            kill -USR1 "$MAIN_PID"
+        else
+            turn_alert cycle
+        fi
+    elif [ "$(alert_count)" -ge 1 ] && on_alert_mark "$1" "$2"; then
+        # The alert banner, or the warning triangle by the place name: open the alert.
+        echo 0 > "$DIR/alert"
         kill -USR1 "$MAIN_PID"
     elif [ "$2" -ge "$TABS_MIN_Y" ] && flights_on && [ "$1" -ge "$button_x" ]; then
         # The plane button: open the flight screen.
@@ -575,14 +691,14 @@ handle_touch() {
     dx=$(( $3 - $1 ))
     dy=$(( $4 - $2 ))
     [ "$dx" -lt 0 ] && dx=$(( -dx ))
-    if in_flights; then
-        handle_tap "$3" "$4"            # the flight screen has no swipes
+    if in_flights || touch_locked; then
+        handle_tap "$3" "$4"            # no swipes on the flight screen, or with the touch lock on
     elif [ "$dy" -le "-$SWIPE_MIN" ] && [ "$dx" -lt "$(( -dy ))" ]; then
         log "swipe up"
-        turn_page next
+        if in_alert; then turn_alert next; else turn_page next; fi
     elif [ "$dy" -ge "$SWIPE_MIN" ] && [ "$dx" -lt "$dy" ]; then
         log "swipe down"
-        turn_page prev
+        if in_alert; then turn_alert prev; else turn_page prev; fi
     else
         handle_tap "$3" "$4"
     fi
@@ -645,22 +761,30 @@ if [ "$1" != "--loop" ]; then
     # Run a detached copy so it survives the launcher (and the interface) exiting.
     cp "$0" "$RUN"
     if command -v setsid >/dev/null 2>&1; then
-        setsid sh "$RUN" --loop </dev/null >/dev/null 2>&1 &
+        setsid sh "$RUN" --loop "$0" </dev/null >/dev/null 2>&1 &
     else
-        sh "$RUN" --loop </dev/null >/dev/null 2>&1 &
+        sh "$RUN" --loop "$0" </dev/null >/dev/null 2>&1 &
     fi
     exit 0
 fi
 
 # Everything below runs in the detached copy.
 MAIN_PID=$$
+SOURCE=$2                           # the file in "documents" this copy was made from
 STATE=""                            # what is on screen: ok, offline or night
 SWITCH=0                            # 1 = a tap asked for a refresh
-GUI_STOPPED=0                       # 1 = we stopped the Kindle interface
 SLEEP_PID=""
 TOUCH_PID=""
 LIGHT_NOW=""
-LIGHT_BEFORE=$(lipc-get-prop com.lab126.powerd flIntensity 2>/dev/null)
+# A copy that has just replaced an older one (see update_script) takes over
+# what that one knew about the Kindle's own state.
+RESTARTED=${KW_RESTARTED:-0}
+GUI_STOPPED=${KW_GUI_STOPPED:-0}    # 1 = we stopped the Kindle interface
+if [ "$RESTARTED" = 1 ]; then
+    LIGHT_BEFORE=$KW_LIGHT_BEFORE
+else
+    LIGHT_BEFORE=$(lipc-get-prop com.lab126.powerd flIntensity 2>/dev/null)
+fi
 TOUCH_DEV=""
 [ "$TOUCH_CONTROLS" = 1 ] && TOUCH_DEV=$(find_touchscreen)
 
@@ -692,14 +816,14 @@ cleanup() {
 trap cleanup TERM INT
 trap 'SWITCH=1' USR1
 
-rm -f "$DIR/mode" "$DIR/tap" "$DIR/flights_open" "$DIR/flights_turn"      # always start on the weather
+rm -f "$DIR/mode" "$DIR/tap" "$DIR/flights_open" "$DIR/flights_turn" "$DIR/alert"      # always start on the weather
 echo $$ > "$PIDFILE"
 log "started (version $SCRIPT_VERSION, interval $INTERVAL_MIN min, server $SERVER_URL)"
 load_view
 
 # Give the scriptlet launcher a moment to finish with the screen, so it does
 # not paint over the first image.
-sleep 3
+[ "$RESTARTED" = 1 ] || sleep 3
 
 # The lines of text printed with eips if the first download fails. It prints
 # plain ASCII only, so the Norwegian lines avoid the letters ae, o and a with marks.
@@ -741,7 +865,9 @@ lipc-set-prop com.lab126.powerd preventScreenSaver 1 2>/dev/null
 log_power
 apply_light
 
-if [ "$STOP_GUI" = 1 ]; then
+if [ "$GUI_STOPPED" = 1 ]; then
+    show_current                # the copy before this one had already stopped the interface
+elif [ "$STOP_GUI" = 1 ]; then
     if stop lab126_gui >/dev/null 2>&1; then
         GUI_STOPPED=1
         sleep 3
@@ -766,6 +892,38 @@ elif [ "$TOUCH_CONTROLS" = 1 ]; then
     log "no touchscreen device found, touch controls disabled"
 fi
 
+END_MARKER="# END kindle-weather"
+
+# True when two files have the same contents.
+same_file() {
+    if command -v cmp >/dev/null 2>&1; then
+        cmp -s "$1" "$2"
+    else
+        [ "$(md5sum < "$1")" = "$(md5sum < "$2")" ]
+    fi
+}
+
+# When the script in "documents" has been replaced with a new one, starts
+# that one in place of this copy, so a new version takes effect without
+# closing and reopening the display. A file with errors in it (a copy cut
+# short, or saved with Windows line endings) is left alone.
+REJECTED=""
+update_script() {
+    [ -n "$SOURCE" ] && [ -f "$SOURCE" ] || return 0
+    same_file "$SOURCE" "$RUN" && return 0
+    # The last line of a complete script is the end marker; a copy cut short lacks it.
+    if ! sh -n "$SOURCE" 2>/dev/null || [ "$(tail -n 1 "$SOURCE")" != "$END_MARKER" ]; then
+        sum=$(md5sum < "$SOURCE")
+        [ "$sum" = "$REJECTED" ] || log "the script in documents has changed but has errors; keeping the running one"
+        REJECTED=$sum
+        return 0
+    fi
+    log "the script in documents has changed; restarting with it"
+    cp "$SOURCE" "$RUN.new" && mv "$RUN.new" "$RUN" || return 0
+    [ -n "$TOUCH_PID" ] && kill "$TOUCH_PID" 2>/dev/null
+    KW_RESTARTED=1 KW_GUI_STOPPED=$GUI_STOPPED KW_LIGHT_BEFORE=$LIGHT_BEFORE exec sh "$RUN" --loop "$SOURCE"
+}
+
 # Prints what the rotation shows next: the tab after the one on screen, or
 # "flights" after the last tab when the flight screen takes part.
 next_turn() {
@@ -787,13 +945,52 @@ next_turn() {
     echo "$first"
 }
 
+# How long a tab stays before the next scheduled refresh, in seconds.
+turn_seconds() {
+    if [ "$ROTATE" = 1 ] && [ "$ROTATE_MIN" -ge 1 ]; then
+        echo $((ROTATE_MIN * 60))
+    else
+        echo $((INTERVAL_MIN * 60))
+    fi
+}
+
+# Seconds until the next scheduled refresh is due (0 when it already is).
+# NEXT_REFRESH is a clock time, so taps and the flight screen's own
+# refreshes in between do not move it.
+seconds_left() {
+    left=$(( NEXT_REFRESH - $(date +%s) ))
+    [ "$left" -gt 0 ] || left=0
+    echo "$left"
+}
+
+# Sets the time of the next scheduled refresh: one turn after the last one
+# was due, so the time the refresh itself takes does not add up. After a
+# long gap (quiet hours, an open flight screen) it counts from now.
+schedule_next() {
+    NEXT_REFRESH=$(( NEXT_REFRESH + $(turn_seconds) ))
+    [ "$NEXT_REFRESH" -gt "$(date +%s)" ] || NEXT_REFRESH=$(( $(date +%s) + $(turn_seconds) ))
+}
+
+# How many aircraft the flight screen would show, from the server's last
+# answer. Empty when the server did not say (an older server, or rotation
+# without the flight screen).
+aircraft_in_range() {
+    sed -n 's/^AIRCRAFT=\([0-9][0-9]*\)$/\1/p' "$DIR/server-settings.txt" 2>/dev/null
+}
+
 # A scheduled refresh while rotating: shows the next tab, or gives the
 # flight screen its turn. The file "flights_turn" marks a flight screen that
-# is only there for its turn, so it stays one interval and is then replaced.
+# is only there for its turn: the screen keeps refreshing, and is replaced
+# when the next scheduled refresh is due.
 rotate() {
     turn=$(next_turn)
     if in_flights; then
         leave_flights
+    fi
+    # An empty sky is not worth a turn: go straight on to the first tab.
+    if [ "$turn" = flights ] && [ "$(aircraft_in_range)" = 0 ]; then
+        log "no aircraft in range: skipping the flight screen"
+        turn=${TABS%% *}
     fi
     if [ "$turn" = flights ]; then
         date +%s > "$DIR/mode"
@@ -810,12 +1007,22 @@ rotate() {
 # 6. Main loop
 # ==============================================================================
 
+NEXT_REFRESH=$(date +%s)
+schedule_next
+
 while true; do
-    # Sleep until the next refresh; a tap (USR1) cuts the wait short.
+    # Sleep until the next scheduled refresh; a tap (USR1) cuts the wait short.
     if [ "$SWITCH" != 1 ]; then
-        pause=$((INTERVAL_MIN * 60))
-        # The flight screen refreshes every minute, except when it is only having its turn in the rotation.
-        in_flights && [ ! -f "$DIR/flights_turn" ] && pause=$FLIGHT_INTERVAL_SEC
+        pause=$(seconds_left)
+        if in_flights; then
+            # The flight screen refreshes often. One the user opened stays
+            # until it is closed or times out; one that is having its turn
+            # in the rotation still gives way when the turn is over.
+            if [ ! -f "$DIR/flights_turn" ] || [ "$pause" -gt "$FLIGHT_INTERVAL_SEC" ]; then
+                pause=$FLIGHT_INTERVAL_SEC
+            fi
+        fi
+        [ "$pause" -ge 1 ] || pause=1
         sleep "$pause" &
         SLEEP_PID=$!
         wait "$SLEEP_PID"
@@ -823,6 +1030,10 @@ while true; do
     [ -n "$SLEEP_PID" ] && kill "$SLEEP_PID" 2>/dev/null
     SLEEP_PID=""
 
+    [ "$SWITCH" = 1 ] || update_script
+    # Only a tap keeps the weather alert screen open; the next scheduled
+    # refresh goes back to the weather.
+    [ "$SWITCH" = 1 ] || rm -f "$DIR/alert"
     apply_light
     if [ "$SWITCH" = 1 ]; then
         # A tap always gets a fresh picture, also during quiet hours.
@@ -833,10 +1044,11 @@ while true; do
         # Left open: go back to the weather rather than polling all night.
         leave_flights
         if is_quiet; then night; else refresh quick; fi
-    elif in_flights && [ ! -f "$DIR/flights_turn" ]; then
+    elif in_flights && { [ ! -f "$DIR/flights_turn" ] || [ "$(seconds_left)" -gt 0 ]; }; then
         refresh_flights
     elif is_quiet; then
         night
+        schedule_next
     else
         # The settings are fetched before deciding, so that switching the
         # rotation on or off on the admin page works from the very next refresh.
@@ -849,5 +1061,10 @@ while true; do
             [ -f "$DIR/flights_turn" ] && leave_flights
             refresh loaded
         fi
+        send_log
+        schedule_next
     fi
 done
+
+# Keep this as the very last line: update_script uses it to tell a complete file from one cut short.
+# END kindle-weather

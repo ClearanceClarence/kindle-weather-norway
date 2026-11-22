@@ -20,11 +20,13 @@ declare(strict_types=1);
 const MAP_CENTER_X = 536;
 const MAP_CENTER_Y = 530;
 const MAP_RADIUS = 264;           // pixels
+const SELECTED_SCALE = 1.25;      // the selected aircraft is drawn this much larger
 
 // What to call an aircraft whose airline is not known, by silhouette.
 const FLIGHT_KIND_NAMES = [
-    'jet2' => 'Jetfly', 'jet4' => 'Stort jetfly', 'tailjet' => 'Jetfly', 'prop2' => 'Propellfly',
-    'prop4' => 'Propellfly', 'small' => 'Småfly', 'fighter' => 'Jagerfly', 'heli' => 'Helikopter',
+    'a320' => 'Jetfly', 'b737' => 'Jetfly', 'wide2' => 'Stort jetfly', 'wide4' => 'Stort jetfly', 'ejet' => 'Jetfly',
+    'rearjet' => 'Jetfly', 'bizjet' => 'Jetfly', 'atr' => 'Propellfly', 'dash8' => 'Propellfly', 'kingair' => 'Propellfly',
+    'c130' => 'Propellfly', 'cessna' => 'Småfly', 'fighter' => 'Jagerfly', 'heli' => 'Helikopter',
 ];
 
 /**
@@ -45,14 +47,15 @@ function render_flights(?array $aircraft, int $index, bool $tapped, ?array $rout
     draw_header($canvas, [$config['place'], $config['area'] ?? ''], $date, $request['batt'], $request['touch']);
 
     $radius = (int) $config['flight_radius'];
-    $count = $aircraft === null ? '' : count($aircraft) . t(' fly innen ') . $radius . ' km';
+    $count = $aircraft === null ? '' : count($aircraft) . t(' fly');
     // The title stays clear of the map's "N" also when it is longer, as in English.
     $title = t('Fly over oss');
     $canvas->text($title, LEFT, 196, $canvas->fit($title, 56, 'Bold', MAP_CENTER_X - LEFT - 60), 'Bold');
-    $canvas->text($count, RIGHT, 198, 32, 'Medium', GRAY, 'right');
+    $canvas->text($count, RIGHT, 196, 40, 'Bold', INK, 'right');
 
     $drawn = [];
     $map = basemap_file($config, $radius, 4 * MAP_RADIUS);
+    $buttons = $request['touch'] && !touch_locked() ? flight_radius_buttons((int) ($config['flight_radius_default'] ?? $radius)) : [];
     if ($aircraft === null || $aircraft === []) {
         draw_flight_map($canvas, $map, $radius);
         draw_home($canvas, $config['flight_home']);
@@ -73,8 +76,14 @@ function render_flights(?array $aircraft, int $index, bool $tapped, ?array $rout
     } else {
         draw_flight_map($canvas, $map, $radius);
         $airports = $config['flight_airports'] ? draw_airports($canvas, $config, $radius) : [];
-        $drawn = draw_aircraft($canvas, $aircraft, $index, $config, $radius, $airports, $trail);
+        $keepClear = array_map(fn(array $box) => [$box[0], $box[1], $box[0] + $box[2], $box[1] + $box[3]], array_values($buttons));
+        $drawn = draw_aircraft($canvas, $aircraft, $index, $config, $radius, array_merge($airports, $keepClear), $trail);
         draw_flight_card($canvas, $aircraft[$index], $tapped, $route, $config);
+    }
+
+    draw_radius_buttons($canvas, $buttons, $radius);
+    if ($buttons !== []) {
+        $canvas->text(t('Rekkevidde'), RIGHT - RADIUS_BUTTON_WIDTH / 2, RADIUS_BUTTONS_TOP + count($buttons) * (RADIUS_BUTTON_HEIGHT + RADIUS_BUTTON_GAP) + 14, 20, 'Medium', GRAY, 'center');
     }
 
     // Credit the map service the silhouette was made from.
@@ -83,14 +92,14 @@ function render_flights(?array $aircraft, int $index, bool $tapped, ?array $rout
         $map !== null && str_ends_with($map, '_osm.png')        => ' · © OpenStreetMap',
         default                                                 => '',
     };
-    $hint = $aircraft ? t('Trykk på et fly for å se det') : '';
+    $hint = $aircraft && !touch_locked() ? t('Trykk på et fly for å se det') : '';
     $canvas->text($hint, LEFT, 1312, 28, 'Medium', GRAY);
     $status = t('Oppdatert ') . date('H:i', $now) . ' · adsb.lol' . $credit;
     $room = CONTENT - $canvas->textWidth($hint, 28, 'Medium') - 30;
     $canvas->text($status, RIGHT, 1312, $canvas->fit($status, 28, 'Medium', $room), 'Medium', GRAY, 'right');
 
     // Bottom bar: back to the weather, and the plane button shown as active.
-    if ($request['touch']) {
+    if ($request['touch'] && !touch_locked()) {
         $barWidth = CONTENT - FLIGHT_BUTTON_WIDTH;
         $canvas->pillOutline(LEFT, BAR_TOP, $barWidth, BAR_HEIGHT, 3, LINE);
         $canvas->text(t('‹  Tilbake til været'), LEFT + $barWidth / 2, BAR_TOP + BAR_HEIGHT / 2 + 1, 34, 'Medium', INK, 'center');
@@ -131,6 +140,20 @@ function draw_flight_map(Canvas $canvas, ?string $map, int $radius): void
 
     foreach ([['N', 0, -1], [t('Ø'), 1, 0], ['S', 0, 1], [t('V'), -1, 0]] as [$letter, $dx, $dy]) {
         $canvas->text($letter, $cx + $dx * ($r + 28), $cy + $dy * ($r + 28), 32, 'Bold', INK, 'center');
+    }
+}
+
+/** The range buttons beside the map; the range on screen is the black one. */
+function draw_radius_buttons(Canvas $canvas, array $buttons, int $radius): void
+{
+    foreach ($buttons as $km => [$left, $top, $width, $height]) {
+        $active = $km === $radius;
+        if ($active) {
+            $canvas->pill($left, $top, $width, $height, INK);
+        } else {
+            $canvas->pillOutline($left, $top, $width, $height, 3, LINE);
+        }
+        $canvas->text($km . ' km', $left + $width / 2, $top + $height / 2 + 1, 26, $active ? 'Bold' : 'Medium', $active ? PAPER : INK, 'center');
     }
 }
 
@@ -227,20 +250,24 @@ function draw_aircraft(Canvas $canvas, array $aircraft, int $index, array $confi
     foreach ($order as $i) {
         $plane = $aircraft[$i];
         [$x, $y] = $drawn[$plane['id']];
-        $selected = $i === $index;
-        if ($selected) {
-            $canvas->disc($x, $y, 31, INK);
-        }
-        $color = $selected ? PAPER : INK;
         $size = AIRCRAFT_SIZES[$plane['shape']];
-        $plane['shape'] === 'heli' ? $canvas->rotor($x, $y, $size, $color) : $canvas->plane($x, $y, $size, $plane['track'], $color, $plane['shape']);
+        if ($i === $index) {
+            // The selected aircraft: larger, on a white disc inside a black ring.
+            $size *= SELECTED_SCALE;
+            $ring = selected_ring($plane['shape']);
+            $canvas->disc($x, $y, $ring, INK);
+            $canvas->disc($x, $y, $ring - 5, PAPER);
+        } else {
+            $canvas->planeEdge($x, $y, $size, $plane['track'], $plane['shape']);
+        }
+        $canvas->plane($x, $y, $size, $plane['track'], INK, $plane['shape']);
     }
 
     // Call signs: beside each aircraft, wherever there is room; the selected one first.
     foreach (array_reverse($order) as $i) {
         $plane = $aircraft[$i];
         [$x, $y] = $drawn[$plane['id']];
-        $gap = $i === $index ? 40 : 30;
+        $gap = $i === $index ? selected_ring($plane['shape']) + 8 : max(30, AIRCRAFT_SIZES[$plane['shape']] + 10);
         $w = $canvas->textWidth($plane['call'], 26, 'Bold');
         $spots = [
             [$x + $gap, $y - 16],                 // right
@@ -266,6 +293,12 @@ function draw_aircraft(Canvas $canvas, array $aircraft, int $index, array $confi
         }
     }
     return $drawn;
+}
+
+/** The radius of the ring around the selected aircraft: wide enough for its wings or rotor. */
+function selected_ring(string $shape): float
+{
+    return AIRCRAFT_SIZES[$shape] * SELECTED_SCALE * Canvas::planeReach($shape) + 12;
 }
 
 /**
@@ -374,7 +407,7 @@ function draw_flight_card(Canvas $canvas, array $plane, bool $tapped, ?array $ro
         $canvas->disc($x1, $y, 9, INK);
         $canvas->disc($x2, $y, 9, INK);
         $canvas->disc($x2, $y, 5, PAPER);
-        $canvas->plane($xp, $y, 24, 90, INK, $plane['shape'] === 'heli' ? 'jet2' : $plane['shape']);
+        $canvas->plane($xp, $y, 24, 90, INK, $plane['shape']);
 
         [$since, $remaining] = flight_times($flown, $left, $plane['shape']);
         $canvas->text($route['from']['code'] . t(' · dro for ca. ') . $since . t(' siden'), LEFT, $y + 44, 26, 'Medium', GRAY);

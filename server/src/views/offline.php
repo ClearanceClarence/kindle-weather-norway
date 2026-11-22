@@ -37,7 +37,9 @@ function render_offline(array $model, array $request, array $config): string
     // The hours ahead, with clock times.
     $top = 440;
     $canvas->rect(LEFT, $top, CONTENT, 3, INK);
-    $canvas->text(t('Timene framover'), LEFT, $top + 34, 28, 'Medium', GRAY);
+    $canvas->text(t('Kl.'), LEFT, $top + 34, 28, 'Medium', GRAY);
+    $canvas->text(t('Temperatur'), LEFT + 380, $top + 34, 28, 'Medium', GRAY, 'right');
+    $canvas->text(t('Nedbør'), LEFT + 650, $top + 34, 28, 'Medium', GRAY, 'right');
     $canvas->text(t('Vind (kast) m/s'), RIGHT, $top + 34, 28, 'Medium', GRAY, 'right');
     $rowHeight = 90;
     $y = $top + 62;
@@ -51,7 +53,7 @@ function render_offline(array $model, array $request, array $config): string
         $canvas->icon($hour['sym']['icon'], LEFT + 160, $cy - 30, 60, 1.7);
         $canvas->text($hour['temp'], LEFT + 380, $cy + 2, 44, 'Bold', INK, 'right');
         $wet = $hour['mmRaw'] >= 0.05;
-        $canvas->text($hour['mm'], LEFT + 650, $cy + 2, 36, $wet ? 'Bold' : 'Medium', $wet ? INK : GRAY, 'right');
+        $canvas->text($wet ? $hour['mm'] : '–', LEFT + 650, $cy + 2, 36, $wet ? 'Bold' : 'Medium', $wet ? INK : FAINT, 'right');
         $canvas->pointer(RIGHT - 18, $cy + 2, 18, $hour['dir']);
         $gust = $hour['gust'] === null ? '' : ' (' . $hour['gust'] . ')';
         $canvas->text($gust, RIGHT - 56, $cy + 4, 30, 'Medium', GRAY, 'right');
