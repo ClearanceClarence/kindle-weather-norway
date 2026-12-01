@@ -32,6 +32,8 @@ const FONT_FALLBACK_CHARS = ['−' => '-', '–' => '-', '·' => '-', 'é' => 'e
  * Every typeface that can be chosen: key => label, the full paths of the
  * 'Medium' and 'Bold' files, a 'scale' size factor, a 'replace' map of
  * characters to swap, and 'google' (true for downloaded ones).
+ *
+ * @return array<string, array{label: string, Medium: string, Bold: string, scale: float, replace: array<string, string>, google: bool}>
  */
 function font_catalog(string $serverDir): array
 {
@@ -63,6 +65,7 @@ function font_catalog(string $serverDir): array
     return $catalog;
 }
 
+/** The folder downloaded typefaces are kept in. */
 function google_font_dir(string $serverDir): string
 {
     return $serverDir . '/data/fonts';
@@ -86,7 +89,8 @@ function plain_http_get(string $url, int $maxBytes): ?string
     if ($body === false || strlen($body) > $maxBytes) {
         return null;
     }
-    $ok = preg_match('~^HTTP/\S+ 2\d\d~', $http_response_header[0] ?? '') === 1;
+    $status = function_exists('http_get_last_response_headers') ? last_http_status() : ($http_response_header[0] ?? '');
+    $ok = preg_match('~^HTTP/\S+ 2\d\d~', $status) === 1;
     return $ok ? $body : '';
 }
 

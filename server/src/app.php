@@ -10,6 +10,9 @@ declare(strict_types=1);
 /**
  * Reads and validates the query string.
  *
+ * @param array<string, mixed> $query the request's parameters, normally $_GET
+ * @return array{view: string, batt: int|null, touch: bool, interval: int, wake: string, page: int, set: string}
+ * *
  *   view      which screen (see src/views.php); "closing" needs no forecast,
  *             "icons" draws a sample strip of an icon set,
  *             and "fonts" a sample of a typeface
@@ -17,7 +20,9 @@ declare(strict_types=1);
  *   x         1 = draw touch controls (close button and tab bar)
  *   interval  minutes between refreshes, mentioned on the offline screen
  *   wake      "06:00", when quiet hours end, mentioned on the night screen
+ *   page      which page of the hour-by-hour tab, or which alert, counted from 0
  *   set       icon set for view=icons, typeface for view=fonts
+ *   lang      language of the typeface sample (view=fonts)
  *
  * $default is the screen to show when the request names none.
  */
@@ -52,6 +57,8 @@ function render_request(array $config, array $query): string
     $request = parse_request($query, $config['default_view']);
     active_tabs($config['tabs']);
     flight_button((bool) $config['flights']);
+    bus_button(bus_enabled($config));
+    waste_button(waste_enabled($config));
     touch_locked((bool) $config['touch_lock']);
     Canvas::$iconSet = $config['icon_set'];
     Canvas::$iconDir = $config['icon_dir'];
@@ -63,7 +70,7 @@ function render_request(array $config, array $query): string
     }
     if ($request['view'] === 'fonts') {
         // The admin page asks for the sample in its own language, also before anything is saved.
-        language(isset($_GET['lang']) && is_string($_GET['lang']) ? $_GET['lang'] : null);
+        language(is_string($query['lang'] ?? null) ? $query['lang'] : null);
         return render_font_sample($request, $config);
     }
     if ($request['view'] === 'icons') {
@@ -79,11 +86,16 @@ function render_request(array $config, array $query): string
     }
 
     $model = build_model($forecast['data'], $forecast['fetched'], $config);
+    if ($model === null) {
+        return render_error($request, $config);
+    }
     // The offline screen is stored on the Kindle and shown later, so it gets
     // no alert. Only "Nå" shows the radar strip.
     $model['alerts'] = $request['view'] === 'offline' ? [] : build_alerts(load_alerts($config));
     $model['alert'] = $model['alerts'][0] ?? null;
     $model['nowcast'] = $request['view'] === 'now' ? build_nowcast(load_nowcast($config)) : null;
+    // The pickup notice: a small request to a slow-changing calendar, kept for hours.
+    $model['waste'] = in_array($request['view'], ['now', 'big'], true) ? build_waste_notice($config) : null;
     // The aurora notice is shown on "Nå". It is fetched last: it matters least if it fails.
     $model['aurora'] = ($request['view'] === 'now' && $config['aurora'])
         ? build_aurora(load_kp_forecast($config), $model['byTime'], $config)
@@ -144,6 +156,10 @@ function render_flight_request(array $config, array $query): string
     }
 
     touch_locked((bool) $config['touch_lock']);
+    active_tabs($config['tabs']);
+    flight_button(true);
+    bus_button(bus_enabled($config));
+    waste_button(waste_enabled($config));
     $tap = preg_match('/^(\d{1,4}),(\d{1,4})$/', (string) ($query['tap'] ?? ''), $match) ? [(int) $match[1], (int) $match[2]] : null;
     $state = flight_state($config);
     $defaultRadius = (int) $config['flight_radius'];

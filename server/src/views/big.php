@@ -5,10 +5,19 @@ declare(strict_types=1);
 /*
  * "Stor": one huge temperature, readable from across the room.
  *
- * Below the temperature: a one-line hint for the day and tomorrow's weather
- * (or an alert banner), then wind, rain and sun times.
+ * Below the temperature: a one-line hint for the day (or a banner: weather
+ * alert, low battery or waste pickup) and tomorrow's weather, then wind,
+ * rain and sun times.
  */
 
+/**
+ * Draws the "Stor" screen.
+ *
+ * @param array<string, mixed> $model   from build_model(), with what render_request() adds to it
+ * @param array<string, mixed> $request from parse_request()
+ * @param array<string, mixed> $config
+ * @return string the PNG
+ */
 function render_big(array $model, array $request, array $config): string
 {
     $canvas = new Canvas($config['width'], $config['height'], $config['font_dir']);
@@ -32,8 +41,8 @@ function render_big(array $model, array $request, array $config): string
     $sub = $model['feels'] . ' · ' . $model['range'];
     $canvas->text($sub, $mid, 896, $canvas->fit($sub, 48, 'Medium', CONTENT), 'Medium', GRAY, 'center');
 
-    // An alert (or low battery) takes the place of today's hint.
-    $banner = $model['alert'] ?? low_battery_banner($request['batt']);
+    // An alert, a low battery or a waste pickup takes the place of today's hint.
+    $banner = $model['alert'] ?? low_battery_banner($request['batt']) ?? $model['waste'] ?? null;
     if ($banner !== null) {
         draw_alert($canvas, $banner, 940, 62);
     } elseif ($model['hint'] !== '') {

@@ -9,9 +9,10 @@ declare(strict_types=1);
  * for the next 90 minutes; six 3-hour steps (dry ones show no amount); a row
  * about tomorrow.
  *
- * When a weather alert is in force, aurora is possible or the battery is low, a banner goes in
- * right under the header. Everything below moves down to make room, and the
- * line about tomorrow is left out.
+ * When a weather alert is in force, aurora is possible, the battery is low
+ * or waste is about to be collected, a banner goes in right under the
+ * header. Everything below moves down to make room, and the line about
+ * tomorrow is left out.
  */
 
 const NOW_BANNER_SHIFT = 72;      // how far a banner pushes the rest of the screen down
@@ -24,6 +25,14 @@ const NOW = [
     'radar' => 738, 'line3' => 858, 'hour' => 908, 'icon' => 936, 'temp' => 1068, 'mm' => 1126, 'pop' => 1168, 'tomorrow' => 1246,
 ];
 
+/**
+ * Draws the "Nå" screen.
+ *
+ * @param array<string, mixed> $model   from build_model(), with what render_request() adds to it
+ * @param array<string, mixed> $request from parse_request()
+ * @param array<string, mixed> $config
+ * @return string the PNG
+ */
 function render_now(array $model, array $request, array $config): string
 {
     $canvas = new Canvas($config['width'], $config['height'], $config['font_dir']);
@@ -31,8 +40,8 @@ function render_now(array $model, array $request, array $config): string
     draw_header($canvas, $model['place'], $model['date'], $request['batt'], $request['touch']);
 
     // One banner at a time: a weather alert first, then an aurora notice,
-    // then a low battery (which the header also shows).
-    $banner = $model['alert'] ?? $model['aurora'] ?? low_battery_banner($request['batt']);
+    // a low battery (which the header also shows), and last a waste pickup.
+    $banner = $model['alert'] ?? $model['aurora'] ?? low_battery_banner($request['batt']) ?? $model['waste'] ?? null;
     $at = NOW;
     $dy = 0;
     if ($banner !== null) {
@@ -96,7 +105,7 @@ function render_now(array $model, array $request, array $config): string
     $cellW = (CONTENT - 5 * $gap) / 6;
     foreach ($model['hourly'] as $i => $hour) {
         $cx = LEFT + $i * ($cellW + $gap) + $cellW / 2;
-        $canvas->text($hour['hour'], $cx, $at['hour'] + $dy, 34, 'Medium', GRAY, 'center');
+        $canvas->text($hour['clock'], $cx, $at['hour'] + $dy, 34, 'Medium', GRAY, 'center');
         $canvas->icon($hour['sym']['icon'], $cx - 42, $at['icon'] + $dy, 84, 1.8);
         $canvas->text($hour['temp'], $cx, $at['temp'] + $dy, 50, 'Bold', INK, 'center');
         if ($hour['mmRaw'] < 0.05) {

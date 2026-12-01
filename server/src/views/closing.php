@@ -17,6 +17,13 @@ const CLOSING_SYMBOLS = ['clearsky_day', 'partlycloudy_day', 'cloudy', 'rain', '
 const CLOSING_RING_Y = 600;
 const CLOSING_RING_RADIUS = 400;
 
+/**
+ * Draws the closing screen.
+ *
+ * @param array<string, mixed> $request from parse_request()
+ * @param array<string, mixed> $config
+ * @return string the PNG
+ */
 function render_closing(array $request, array $config): string
 {
     $canvas = new Canvas($config['width'], $config['height'], $config['font_dir']);

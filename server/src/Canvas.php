@@ -36,32 +36,48 @@ final class Canvas
     public static string $iconSet = 'outline';
     /** Typeface for all text: one entry of font_catalog(). Null = Inter from the fonts folder. */
     public static ?array $typeface = null;
+    /** The folder the picture icon sets live in, one subfolder per set. */
     public static string $iconDir = '';
     /** A small line printed at the very bottom of the finished picture; empty for none. */
     public static string $stamp = '';
 
+    /** True after invert(): the picture is white on black. */
+    /** The smallest size fit() hands back, however little room there is. */
+    private const MIN_TEXT_SIZE = 8.0;
+
     private bool $inverted = false;
 
     private \GdImage $im;
+    /** How much larger than the screen the picture is drawn, before png() scales it down. */
     private int $scale = 2;
+    /** @var array<int, int> gray level => GD color, allocated on first use */
     private array $colors = [];
 
+    /**
+     * @param int    $w       width of the finished picture, in screen pixels
+     * @param int    $h       its height
+     * @param string $fontDir the folder with the built-in typefaces
+     */
     public function __construct(private int $w, private int $h, private string $fontDir)
     {
         $this->im = imagecreatetruecolor($w * $this->scale, $h * $this->scale);
         imagefilledrectangle($this->im, 0, 0, $w * $this->scale, $h * $this->scale, $this->color(PAPER));
     }
 
+    /** The GD color for a gray level, 0 (black) to 255 (white). */
     private function color(int $gray): int
     {
-        return $this->colors[$gray] ??= imagecolorallocate($this->im, $gray, $gray, $gray);
+        // On a true-color picture allocating a color cannot fail.
+        return $this->colors[$gray] ??= (int) imagecolorallocate($this->im, $gray, $gray, $gray);
     }
 
+    /** The font file for $weight ('Medium' or 'Bold') in the typeface in use. */
     private function font(string $weight): string
     {
         return self::$typeface[$weight] ?? $this->fontDir . '/' . FONTS['inter'][$weight];
     }
 
+    /** A filled rectangle with its top left corner at ($x, $y). */
     public function rect(float $x, float $y, float $w, float $h, int $gray): void
     {
         $scale = $this->scale;
@@ -75,6 +91,7 @@ final class Canvas
         );
     }
 
+    /** A filled circle of radius $r centered on ($cx, $cy). */
     public function disc(float $cx, float $cy, float $r, int $gray): void
     {
         $scale = $this->scale;
@@ -95,7 +112,20 @@ final class Canvas
         $radius = $height / 2;
         $this->disc($x + $radius, $y + $radius, $radius, $gray);
         $this->disc($x + $width - $radius, $y + $radius, $radius, $gray);
-        $this->rect($x + $radius, $y, $width - $height, $height, $gray);
+        // The middle covers exactly the rows the round ends cover. GD draws a
+        // disc one pixel taller than its diameter, and a plain rect() would
+        // stop a pixel short of it, leaving a dent along the bottom edge.
+        $scale = $this->scale;
+        $half = intdiv(max(1, (int) round($height * $scale)), 2);
+        $middle = (int) round(($y + $radius) * $scale);
+        imagefilledrectangle(
+            $this->im,
+            (int) round(($x + $radius) * $scale),
+            $middle - $half,
+            (int) round(($x + $width - $radius) * $scale),
+            $middle + $half,
+            $this->color($gray)
+        );
     }
 
     /** The outline of a pill, $strokeWidth thick, with $fill inside. */
@@ -105,7 +135,11 @@ final class Canvas
         $this->pill($x + $strokeWidth, $y + $strokeWidth, $width - 2 * $strokeWidth, $height - 2 * $strokeWidth, $fill);
     }
 
-    /** Draws a round-capped stroke through the given points by stamping discs. */
+    /**
+     * Draws a round-capped stroke through the given points by stamping discs.
+     *
+     * @param array<int, array{float, float}> $pts the points, each [x, y]
+     */
     public function stroke(array $pts, float $strokeWidth, int $gray): void
     {
         $step = max(0.25, $strokeWidth / 6);
@@ -126,6 +160,7 @@ final class Canvas
         }
     }
 
+    /** How wide $text is at $size, in screen pixels. */
     public function textWidth(string $text, float $size, string $weight): float
     {
         $text = strtr($text, self::$typeface['replace'] ?? []);
@@ -133,16 +168,21 @@ final class Canvas
         return ($b[2] - $b[0]) / $this->scale;
     }
 
-    /** Largest size up to $size at which the text fits in $maxWidth. */
+    /** Largest size up to $size at which the text fits in $maxWidth; never smaller than MIN_TEXT_SIZE. */
     public function fit(string $text, float $size, string $weight, float $maxWidth): float
     {
         $w = $this->textWidth($text, $size, $weight);
-        return $w <= $maxWidth ? $size : floor($size * $maxWidth / $w);
+        // With no room at all the size would turn zero or negative, which FreeType refuses.
+        return $w <= $maxWidth ? $size : max(self::MIN_TEXT_SIZE, floor($size * $maxWidth / $w));
     }
 
     /**
      * Draws text. $y is the vertical middle of capital letters and digits
      * ($valign 'middle') or the baseline ($valign 'baseline').
+     *
+     * @param float  $size   the text size in screen pixels, before the typeface's own size factor
+     * @param string $weight 'Medium' or 'Bold'
+     * @param string $align  'left', 'center' or 'right': which part of the text sits at $x
      */
     public function text(
         string $text,
@@ -191,12 +231,14 @@ final class Canvas
         }
     }
 
+    /** A black ring with $fill inside; $r is the radius to the middle of the stroke. */
     private function ring(float $cx, float $cy, float $r, float $strokeWidth, int $fill = PAPER): void
     {
         $this->disc($cx, $cy, $r + $strokeWidth / 2, INK);
         $this->disc($cx, $cy, $r - $strokeWidth / 2, $fill);
     }
 
+    /** A sun: a ring of radius $r with eight rays running from $rayIn to $rayOut from the center. */
     private function sunAt(float $cx, float $cy, float $r, float $rayIn, float $rayOut, float $strokeWidth): void
     {
         $this->ring($cx, $cy, $r, $strokeWidth, self::$iconSet === 'duotone' ? SUN_FILL : PAPER);
@@ -209,6 +251,7 @@ final class Canvas
         }
     }
 
+    /** A crescent moon of radius $r, with a gray inside in the two-tone icon set. */
     private function moonAt(float $cx, float $cy, float $r): void
     {
         $bx = $cx + $r * 0.45;
@@ -376,6 +419,11 @@ final class Canvas
         }
     }
 
+    /**
+     * A filled polygon.
+     *
+     * @param array<int, array{float, float}> $pts the corners, each [x, y]
+     */
     public function polygon(array $pts, int $gray): void
     {
         $flat = [];
@@ -386,14 +434,20 @@ final class Canvas
         imagefilledpolygon($this->im, $flat, $this->color($gray));
     }
 
-    /** Draws a picture file (PNG) into the box at ($x,$y), $w wide and $h high. */
-    public function image(string $file, float $x, float $y, float $w, float $h): void
+    /**
+     * Draws a picture file (PNG) into the box at ($x,$y), $w wide and $h
+     * high. Transparent parts let what is already drawn show through.
+     *
+     * @return bool false when the file is missing or cannot be read
+     */
+    public function image(string $file, float $x, float $y, float $w, float $h): bool
     {
-        $picture = @imagecreatefrompng($file);
+        $picture = is_file($file) ? @imagecreatefrompng($file) : false;
         if ($picture === false) {
-            return;
+            return false;
         }
         $scale = $this->scale;
+        imagealphablending($this->im, true);
         imagecopyresampled(
             $this->im,
             $picture,
@@ -406,6 +460,7 @@ final class Canvas
             imagesx($picture),
             imagesy($picture)
         );
+        return true;
     }
 
     /**
@@ -485,6 +540,7 @@ final class Canvas
      * The right half of an aircraft as outlines: the body first, then its
      * engines and propellers. The left half is the mirror image.
      *
+     * @param array<string, mixed> $m one entry of AIRCRAFT
      * @return list<list<array{float, float}>>
      */
     private static function aircraftHalf(array $m): array

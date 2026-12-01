@@ -43,6 +43,9 @@ declare(strict_types=1);
 /**
  * One entry per forecast time, with only the fields the display uses.
  * Sorted by time. 't' is a Unix timestamp.
+ *
+ * @param array<string, mixed> $forecast MET's Locationforecast document
+ * @return list<array<string, mixed>>
  */
 function flatten_timeseries(array $forecast): array
 {
@@ -112,6 +115,7 @@ function hour_rows(array $byTime, array $current): array
         $rows[] = [
             't'     => $time,
             'hour'  => date('H', $time),
+            'clock' => clock_hour($time),
             'day'   => t(WEEKDAYS_SHORT[(int) date('w', $time)]),
             'sym'   => parse_symbol($entry['sym1']),
             'temp'  => fmt_temp($entry['temp']),
@@ -119,8 +123,8 @@ function hour_rows(array $byTime, array $current): array
             'mm'    => fmt_mm((float) ($entry['p1'] ?? 0)),
             'mmRaw' => (float) ($entry['p1'] ?? 0),
             'pop'   => $entry['pop1'] === null ? '' : (int) (round((float) $entry['pop1'] / 5) * 5) . ' %',
-            'wind'  => (int) round($entry['wind']),
-            'gust'  => $entry['gust'] === null ? null : (int) round((float) $entry['gust']),
+            'wind'  => wind_number($entry['wind']),
+            'gust'  => $entry['gust'] === null ? null : wind_number((float) $entry['gust']),
             'dir'   => $entry['dir'],
         ];
     }
@@ -152,6 +156,7 @@ function next_hours(array $byTime, array $current): array
         }
         $steps[] = [
             'hour' => date('H', $time),
+            'clock' => clock_hour($time),
             'sym'  => parse_symbol($entry['sym1'] ?? $entry['sym6']),
             'temp' => fmt_temp($entry['temp']),
             'mm'   => fmt_mm($mm),
@@ -175,6 +180,7 @@ function graph_points(array $byTime, array $current): array
         $points[] = [
             't'     => $time,
             'hour'  => date('H', $time),
+            'clock' => clock_hour($time),
             'temp'  => $entry['temp'],
             'feels' => feels_like($entry['temp'], $entry['wind']),
             'mm'    => (float) ($entry['p1'] ?? 0),
@@ -228,7 +234,7 @@ function summarize_day(array $series, int $now, int $offset): ?array
     return [
         'day'     => mb_substr($weekday, 0, 3),
         'dayFull' => $weekday,
-        'date'    => date('j', $dayTs) . '.',
+        'date'    => short_date($dayTs),
         'sym'     => parse_symbol($symbol),
         'temps'   => fmt_temp((float) $max) . ' / ' . fmt_temp((float) $min),
         'mm'      => fmt_mm($mm),
@@ -345,21 +351,29 @@ function sun_times(int $now, array $config): array
     $sets = is_int($sun['sunset']);
     return [
         'text' => ($rises && $sets)
-            ? date('H:i', $sun['sunrise']) . '–' . date('H:i', $sun['sunset'])
+            ? clock_time($sun['sunrise']) . '–' . clock_time($sun['sunset'])
             : ($sun['sunrise'] === true ? t('Midnattssol') : t('Mørketid')),
-        'sunrise' => $rises ? date('H:i', $sun['sunrise']) : '–',
-        'sunset'  => $sets ? date('H:i', $sun['sunset']) : '–',
+        'sunrise' => $rises ? clock_time($sun['sunrise']) : '–',
+        'sunset'  => $sets ? clock_time($sun['sunset']) : '–',
     ];
 }
 
 /**
- * Builds the model from the forecast. $fetched is when the forecast was
- * downloaded from MET.
+ * Builds the model from the forecast.
+ *
+ * @param array<string, mixed> $forecast MET's Locationforecast document
+ * @param int                  $fetched  when the forecast was downloaded from MET, as a Unix time
+ * @param array<string, mixed> $config
+ * @return array<string, mixed>|null the model described at the top of this file; null when
+ *         the forecast holds no entry with a temperature
  */
-function build_model(array $forecast, int $fetched, array $config): array
+function build_model(array $forecast, int $fetched, array $config): ?array
 {
     $now = time();
     $series = flatten_timeseries($forecast);
+    if ($series === []) {
+        return null;
+    }
     $byTime = array_column($series, null, 't');
 
     // Current conditions: the latest entry that is not in the future.
@@ -390,9 +404,9 @@ function build_model(array $forecast, int $fetched, array $config): array
         'feels'    => t('Føles som ') . fmt_temp($feels),
         'sym'      => parse_symbol($current['sym1'] ?? $current['sym6']),
         'range'    => t('Maks ') . fmt_temp($today['hi']) . t(' · Min ') . fmt_temp($today['lo']),
-        'wind'     => (int) round($current['wind']) . ' m/s ' . compass($current['dir']),
+        'wind'     => wind_number($current['wind']) . ' ' . wind_unit() . ' ' . compass($current['dir']),
         'windDir'  => $current['dir'],
-        'gust'     => $current['gust'] === null ? null : (int) round((float) $current['gust']),
+        'gust'     => $current['gust'] === null ? null : wind_number((float) $current['gust']),
         'uv'       => ($today['uvMax'] !== null && $today['uvMax'] >= 2.5) ? (int) round($today['uvMax']) : null,
         'moon'     => moon_phase($now),
         'rain'     => fmt_mm($today['rain']),
@@ -411,8 +425,8 @@ function build_model(array $forecast, int $fetched, array $config): array
             ? t('I morgen: ') . $daily[0]['sym']['short'] . ', ' . $daily[0]['temps']
             : '',
         // "Oppdatert" is when this picture was made, so it moves with every refresh.
-        'updated'  => date('H:i', $now),
-        'stale'    => $now - $fetched > 3600 ? date('H:i', $fetched) : '',
+        'updated'  => clock_time($now),
+        'stale'    => $now - $fetched > 3600 ? clock_time($fetched) : '',
     ];
 }
 
@@ -539,7 +553,7 @@ function build_aurora(?array $kpSteps, array $byTime, array $config): ?array
     return [
         'icon' => 'aurora',
         'text' => $text,
-        'when' => date('H', $start) . '–' . date('H', $end) . ' · Kp ' . (int) round($kp),
+        'when' => clock_hour($start) . '–' . clock_hour($end) . ' · Kp ' . (int) round($kp),
     ];
 }
 
@@ -572,9 +586,9 @@ function build_alerts(?array $alerts): array
         }
         $when = '';
         if ($start > $now) {
-            $when = t('fra ') . t(WEEKDAYS_SHORT[(int) date('w', $start)]) . ' ' . date('H:i', $start);
+            $when = t('fra ') . t(WEEKDAYS_SHORT[(int) date('w', $start)]) . ' ' . clock_time($start);
         } elseif ($end > 0) {
-            $when = t('til ') . t(WEEKDAYS_SHORT[(int) date('w', $end)]) . ' ' . date('H:i', $end);
+            $when = t('til ') . t(WEEKDAYS_SHORT[(int) date('w', $end)]) . ' ' . clock_time($end);
         }
         $colorName = ['', t('Gult'), t('Oransje'), t('Rødt')][$level];
         $plain = fn(string $key) => trim((string) preg_replace('/\s+/u', ' ', (string) ($properties[$key] ?? '')));

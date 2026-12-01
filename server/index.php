@@ -15,9 +15,11 @@ declare(strict_types=1);
  *                     how many weather alerts are in force, and, when the
  *                     flight screen is part of the rotation, how many aircraft are in range
  *   /?view=log        (POST) the Kindle's newest log lines, for the admin page
+ *   /?view=status     a health report as text, with nothing private in it
  *
  * All parameters are described in src/app.php. Settings are changed on the
- * admin page, admin.php.
+ * admin page, admin.php. The screens that are not weather have their own
+ * entry points: flights.php, bus.php and waste.php.
  * Requires PHP 8.1+ with the gd (FreeType), zlib and openssl extensions.
  */
 
@@ -43,7 +45,7 @@ try {
         clean_cache($config);
         exit;
     }
-    if (($_GET['view'] ?? '') === 'log' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+    if (($_GET['view'] ?? '') === 'log' && ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         header('Content-Type: text/plain; charset=utf-8');
         header('Cache-Control: no-store');
         store_kindle_log($config, (string) file_get_contents('php://input', false, null, 0, KINDLE_LOG_MAX_BYTES));

@@ -211,3 +211,108 @@ function write_sample_flights(array $config, bool $empty = false): void
     }
     file_put_contents($config['cache_dir'] . '/flight_tracks.json', json_encode(['478000' => ['seen' => time(), 'points' => $trail]]));
 }
+
+/**
+ * Writes made-up bus departures into the cache, in the shape Entur's Journey
+ * Planner answers with: a home stop with a bus an hour each way, and two
+ * terminals with three lines between them.
+ */
+function write_sample_buses(array $config): void
+{
+    if (!is_dir($config['cache_dir'])) {
+        mkdir($config['cache_dir'], 0775, true);
+    }
+    $quay = fn(string $id, string $stop, string $name) => ['id' => 'NSR:Quay:' . $id, 'name' => $name, 'stopPlace' => ['id' => $stop]];
+    $home = $config['bus_stop'];
+    $a = $config['bus_stop_a'];
+    $b = $config['bus_stop_b'];
+    // The journey's stops in order, each way between the two terminals and beyond.
+    $northbound = [$quay('1', 'NSR:StopPlace:1', 'Skjelsvik'), $quay('2', $a, 'Kammerherreløkka'), $quay('3', $home, 'Kverndalen'), $quay('4', $b, 'Landmannstorget'), $quay('5', 'NSR:StopPlace:5', 'Falkum')];
+    $southbound = [$quay('6', 'NSR:StopPlace:5', 'Falkum'), $quay('7', $b, 'Landmannstorget'), $quay('8', $home, 'Kverndalen'), $quay('9', $a, 'Kammerherreløkka'), $quay('10', 'NSR:StopPlace:1', 'Skjelsvik')];
+    $call = fn(int $minutes, string $line, string $dest, array $quays, int $position, string $platform, bool $live, bool $cancelled = false, string $notice = '') => [
+        'cancellation'           => $cancelled,
+        'situations'             => $notice === '' ? [] : [['summary' => [['value' => $notice, 'language' => 'no']]]],
+        'realtime'               => $live,
+        'expectedDepartureTime'  => date('c', (int) (floor(time() / 60) * 60) + $minutes * 60),
+        'stopPositionInPattern'  => $position,
+        'quay'                   => ['id' => $quays[$position]['id'], 'publicCode' => $platform],
+        'destinationDisplay'     => ['frontText' => $dest],
+        'serviceJourney'         => ['line' => ['publicCode' => $line], 'quays' => $quays],
+    ];
+    $boards = [
+        $home => ['Kverndalen', array_merge(
+            array_map(fn(int $i) => $call(51 + $i * 60, 'M2', 'Falkum', $northbound, 2, '', false), range(0, 5)),
+            array_map(fn(int $i) => $call(35 + $i * 60, 'M2', 'Skjelsvik via Tollnes', $southbound, 2, '', false), range(0, 5)),
+        )],
+        $a => ['Kammerherreløkka', [
+            $call(3, 'M1', 'Gulset', $northbound, 1, 'B', true),
+            $call(6, 'P5', 'Brevik', $southbound, 3, 'D', true),        // heads away from stop B: filtered out
+            $call(9, 'M3', 'Skien', $northbound, 1, 'A', true),
+            $call(14, 'M2', 'Kammerherreløkka', array_slice($southbound, 0, 4), 3, 'C', true),   // ends here: never shown
+            $call(21, 'M2', 'Falkum', $northbound, 1, 'B', false, true),                                // canceled
+            $call(33, 'M1', 'Gulset', $northbound, 1, 'B', false),
+            $call(39, 'M3', 'Skien', $northbound, 1, 'A', false),
+            $call(63, 'M1', 'Gulset', $northbound, 1, 'B', false),
+            $call(69, 'M3', 'Skien', $northbound, 1, 'A', false),
+            $call(81, 'M2', 'Falkum', $northbound, 1, 'B', false),
+            $call(93, 'M1', 'Gulset', $northbound, 1, 'B', false),
+        ]],
+        $b => ['Landmannstorget', [
+            $call(0, 'M3', 'Langesund', $southbound, 1, '2', true),
+            $call(7, 'M1', 'Heistad', $southbound, 1, '1', true, false, 'Linje M1 kjører ikke innom Vallermyrene på grunn av veiarbeid'),
+            $call(12, 'P4', 'Gulset', $northbound, 3, '3', false),      // heads away from stop A: filtered out
+            $call(25, 'M2', 'Skjelsvik via Tollnes', $southbound, 1, '2', false),
+            $call(30, 'M3', 'Langesund', $southbound, 1, '2', false),
+            $call(37, 'M1', 'Heistad', $southbound, 1, '1', false),
+            $call(60, 'M3', 'Langesund', $southbound, 1, '2', false),
+            $call(67, 'M1', 'Heistad', $southbound, 1, '1', false),
+            $call(85, 'M2', 'Skjelsvik via Tollnes', $southbound, 1, '2', false),
+        ]],
+    ];
+    foreach ($boards as $stop => [$name, $calls]) {
+        usort($calls, fn(array $x, array $y) => strcmp($x['expectedDepartureTime'], $y['expectedDepartureTime']));
+        $number = preg_replace('/\D/', '', $stop);
+        file_put_contents($config['cache_dir'] . '/busx_' . $number . '.json', json_encode(['data' => ['stopPlace' => ['name' => $name, 'estimatedCalls' => $calls]]]));
+        file_put_contents($config['cache_dir'] . '/busname_' . $number . '.json', json_encode(['data' => ['stopPlace' => ['name' => $name]]]));
+    }
+    remove_file($config['cache_dir'] . '/bus_state.json');
+}
+
+/**
+ * Writes made-up waste pickups into the cache, in the shape Norkart's Komtek
+ * answers with, and made-up symbols: three waste types in $mixedIn days, and
+ * paper and plastic in $paperIn days.
+ */
+function write_sample_waste(array $config, int $mixedIn = 1, int $paperIn = 0): void
+{
+    if (!is_dir($config['cache_dir'])) {
+        mkdir($config['cache_dir'], 0775, true);
+    }
+    $day = fn(int $days) => date('Y-m-d', strtotime("today +$days days")) . 'T00:00:00';
+    $calendar = [
+        ['FraksjonId' => 1, 'Tommedatoer' => [$day($mixedIn), $day($mixedIn + 14)]],
+        ['FraksjonId' => 3, 'Tommedatoer' => [$day($mixedIn), $day($mixedIn + 14)]],
+        ['FraksjonId' => 4, 'Tommedatoer' => [$day($mixedIn), $day($mixedIn + 84)]],
+        ['FraksjonId' => 2, 'Tommedatoer' => [$day($paperIn), $day($paperIn + 28)]],
+        ['FraksjonId' => 7, 'Tommedatoer' => [$day($paperIn), $day($paperIn + 28)]],
+    ];
+    $types = [1 => ['Restavfall', [60, 60, 60]], 2 => ['Papir', [0, 110, 180]], 3 => ['Matavfall', [0, 150, 70]], 4 => ['Glass og metall', [0, 160, 170]], 7 => ['Plast', [130, 50, 140]]];
+    $names = [];
+    foreach ($types as $id => [$name, $color]) {
+        $names[] = ['Id' => $id, 'Navn' => $name];
+        // A stand-in for the national symbol: a white figure on a square in the type's color.
+        $symbol = imagecreatetruecolor(256, 256);
+        imagefill($symbol, 0, 0, imagecolorallocate($symbol, ...$color));
+        $white = imagecolorallocate($symbol, 255, 255, 255);
+        match ($id) {
+            1 => imagefilledellipse($symbol, 128, 150, 140, 140, $white) && imagefilledpolygon($symbol, [112, 92, 144, 92, 166, 44, 90, 44], $white),
+            2 => imagefilledrectangle($symbol, 52, 62, 204, 94, $white) && imagefilledrectangle($symbol, 52, 110, 204, 142, $white) && imagefilledrectangle($symbol, 52, 158, 204, 190, $white),
+            3 => imagefilledellipse($symbol, 104, 150, 112, 112, $white) && imagefilledellipse($symbol, 152, 150, 112, 112, $white) && imagefilledrectangle($symbol, 122, 50, 134, 100, $white),
+            4 => imagefilledrectangle($symbol, 56, 108, 112, 210, $white) && imagefilledrectangle($symbol, 72, 46, 96, 110, $white) && imagefilledrectangle($symbol, 138, 118, 204, 210, $white),
+            default => imagefilledrectangle($symbol, 88, 98, 168, 214, $white) && imagefilledrectangle($symbol, 108, 62, 148, 100, $white) && imagefilledrectangle($symbol, 102, 42, 154, 58, $white),
+        };
+        imagepng(waste_gray_icon($symbol), $config['cache_dir'] . '/wasteicon_' . $id . '.png');
+    }
+    file_put_contents($config['cache_dir'] . '/' . waste_cache_name($config, 'tommekalender') . '.json', json_encode($calendar));
+    file_put_contents($config['cache_dir'] . '/' . waste_cache_name($config, 'fraksjoner') . '.json', json_encode($names));
+}

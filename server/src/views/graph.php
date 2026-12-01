@@ -8,6 +8,14 @@ declare(strict_types=1);
  * The chart itself is drawn by draw_chart() in src/chart.php.
  */
 
+/**
+ * Draws the "Graf" screen.
+ *
+ * @param array<string, mixed> $model   from build_model(), with what render_request() adds to it
+ * @param array<string, mixed> $request from parse_request()
+ * @param array<string, mixed> $config
+ * @return string the PNG
+ */
 function render_graph(array $model, array $request, array $config): string
 {
     $canvas = new Canvas($config['width'], $config['height'], $config['font_dir']);

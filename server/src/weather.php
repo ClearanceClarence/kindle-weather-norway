@@ -15,6 +15,8 @@ const MONTHS = ['jan.', 'feb.', 'mars', 'april', 'mai', 'juni', 'juli', 'aug.', 
  * Maps a MET symbol code (for example "lightrainshowers_day") to an icon
  * and labels in the language in use: ['icon' => ..., 'label' => "Lette regnbyger",
  * 'short' => "Regnbyger"].
+ *
+ * @return array{icon: string, label: string, short: string}
  */
 function parse_symbol(?string $code): array
 {
@@ -69,19 +71,78 @@ function parse_symbol(?string $code): array
     return ['icon' => $icon . ':' . $code, 'label' => $label, 'short' => t($short)];
 }
 
-/** A temperature as whole degrees with a real minus sign: "−4°". */
+// The units on offer: setting => name => label on the admin page. MET's own
+// units come first: the data arrives in them and is converted only when written.
+const UNITS = [
+    'temp_unit' => ['c' => '°C', 'f' => '°F'],
+    'wind_unit' => ['ms' => 'm/s', 'kmh' => 'km/t', 'mph' => 'mph', 'kn' => 'knop'],
+    'rain_unit' => ['mm' => 'mm', 'in' => 'tommer'],
+];
+const WIND_FACTORS = ['ms' => 1.0, 'kmh' => 3.6, 'mph' => 2.23694, 'kn' => 1.94384];   // from m/s
+const MM_PER_INCH = 25.4;
+
+/** The units in use: ['temp_unit' => 'c', 'wind_unit' => 'ms', 'rain_unit' => 'mm']. Give values to set them; load_config() does. */
+function units(?array $set = null): array
+{
+    static $units = ['temp_unit' => 'c', 'wind_unit' => 'ms', 'rain_unit' => 'mm'];
+    foreach ($set ?? [] as $kind => $unit) {
+        if (isset(UNITS[$kind][$unit])) {
+            $units[$kind] = $unit;
+        }
+    }
+    return $units;
+}
+
+/** A temperature (in °C) as whole degrees in the unit in use, with a real minus sign: "−4°". */
 function fmt_temp(float $temperature): string
 {
+    if (units()['temp_unit'] === 'f') {
+        $temperature = $temperature * 9 / 5 + 32;
+    }
     $r = (int) round($temperature);
     return ($r < 0 ? "\u{2212}" . abs($r) : (string) $r) . '°';
 }
 
-/** Precipitation with one decimal, or "0 mm" below 0.05 mm. */
-function fmt_mm(float $mm): string
+/** Precipitation (in mm) as a number in the unit in use: one decimal for mm, two for inches, "0" when next to nothing. */
+function rain_number(float $mm): string
 {
-    return ($mm < 0.05 ? '0' : number_format($mm, 1, decimal_mark(), '')) . ' mm';
+    if (units()['rain_unit'] === 'in') {
+        $inches = $mm / MM_PER_INCH;
+        return $inches < 0.005 ? '0' : number_format($inches, 2, decimal_mark(), '');
+    }
+    return $mm < 0.05 ? '0' : number_format($mm, 1, decimal_mark(), '');
 }
 
+/** The precipitation unit as it is written: "mm" or "in". */
+function rain_unit(): string
+{
+    return units()['rain_unit'] === 'in' ? 'in' : 'mm';
+}
+
+/** Precipitation with its unit: "3,4 mm", "0.13 in". */
+function fmt_mm(float $mm): string
+{
+    return rain_number($mm) . ' ' . rain_unit();
+}
+
+/** A wind speed (in m/s) as a whole number in the unit in use. */
+function wind_number(float $metersPerSecond): int
+{
+    return (int) round($metersPerSecond * WIND_FACTORS[units()['wind_unit']]);
+}
+
+/** The wind unit as it is written: "m/s", "km/t", "mph" or "kn". */
+function wind_unit(): string
+{
+    return match (units()['wind_unit']) {
+        'kmh'   => t('km/t'),
+        'mph'   => 'mph',
+        'kn'    => 'kn',
+        default => 'm/s',
+    };
+}
+
+/** A compass bearing in degrees as one of eight directions, in the language in use: "SV" or "SW". */
 function compass(float $deg): string
 {
     $names = ['N', t('NØ'), t('Ø'), t('SØ'), 'S', t('SV'), t('V'), t('NV')];
@@ -98,7 +159,11 @@ function feels_like(float $temp, float $windMs): float
     return 13.12 + 0.6215 * $temp - 11.37 * $v + 0.3965 * $temp * $v;
 }
 
-/** Moon phase from the date alone: 0 = new moon, 0.5 = full moon. */
+/**
+ * Moon phase from the date alone.
+ *
+ * @return array{fraction: float, name: string} fraction is 0 at new moon and 0.5 at full moon
+ */
 function moon_phase(int $now): array
 {
     $synodic = 29.530588853;

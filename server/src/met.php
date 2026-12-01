@@ -34,8 +34,12 @@ function cache_path(array $config, string $name): string
  * Expires / Last-Modified headers the server sends. $identify adds the
  * contact address to the User-Agent, as MET Norway requires.
  *
- * Returns ['data' => decoded JSON, 'fetched' => unix time], or null when
- * there is neither a fresh download nor a cached copy.
+ * @param array<string, mixed> $config
+ * @param string               $name       the cache file's name, before the coordinates
+ * @param int                  $minRefetch seconds to keep a download at least, whatever its Expires header says
+ * @param int                  $timeout    seconds to wait for an answer
+ * @return array{data: array<mixed>, fetched: int}|null the decoded JSON and when it was downloaded;
+ *         null when there is neither a fresh download nor a cached copy
  */
 function cached_fetch(array $config, string $name, string $url, int $minRefetch, int $timeout = 8, bool $identify = true): ?array
 {
@@ -122,12 +126,17 @@ function cached_fetch(array $config, string $name, string $url, int $minRefetch,
     return ['data' => $data, 'fetched' => (int) ($meta['fetched'] ?? filemtime($jsonFile))];
 }
 
+/** The address of one of MET Norway's products for the configured place; $extra is more query string, starting with "&". */
 function met_url(array $config, string $path, string $extra = ''): string
 {
     return sprintf('https://api.met.no/weatherapi/%s?lat=%.4F&lon=%.4F%s', $path, $config['lat'], $config['lon'], $extra);
 }
 
-/** The main forecast (hourly for about two days, then six-hourly). */
+/**
+ * The main forecast (hourly for about two days, then six-hourly).
+ *
+ * @return array{data: array<mixed>, fetched: int}|null
+ */
 function load_forecast(array $config): ?array
 {
     $r = cached_fetch($config, 'forecast', met_url($config, 'locationforecast/2.0/complete'), (int) $config['min_refetch']);

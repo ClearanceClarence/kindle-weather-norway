@@ -6,8 +6,8 @@ declare(strict_types=1);
  * "Fly over oss": the aircraft overhead, drawn by flights.php.
  *
  * Top to bottom: a round map with home in the middle and every aircraft in
- * range; a card about one aircraft (the nearest, or the one tapped); a bar
- * that leads back to the weather.
+ * range; a card about one aircraft (the nearest, or the one tapped); the
+ * bottom bar, with the plane as the open screen.
  *
  * $aircraft comes from load_aircraft() (null = no contact with the feed),
  * $index is the aircraft shown in the card, $tapped whether the user chose
@@ -32,12 +32,14 @@ const FLIGHT_KIND_NAMES = [
 /**
  * Draws the flight screen.
  *
- * @param array|null $aircraft the aircraft nearby, nearest first; null when the flight service did not answer
- * @param int        $index    which aircraft the card is about
- * @param bool       $tapped   true when the user picked that aircraft with a tap
- * @param array|null $route    its route, when known
- * @param array      $trail    where that aircraft has been seen, [[lat, lon], ...], oldest first
- * @return array{0: string, 1: array} the PNG, and where each aircraft was drawn (id => [x, y])
+ * @param array<int, array<string, mixed>>|null $aircraft from load_aircraft(), nearest first; null when the flight service did not answer
+ * @param int                             $index    which aircraft the card is about
+ * @param bool                            $tapped   true when the user picked that aircraft with a tap
+ * @param array<string, mixed>|null       $route    its route from load_route(), when known
+ * @param array<string, mixed>            $request  from parse_request()
+ * @param array<string, mixed>            $config
+ * @param list<array{float, float}>       $trail    where that aircraft has been seen, [lat, lon], oldest first
+ * @return array{0: string, 1: array<string, array{float, float}>} the PNG, and where each aircraft was drawn (id => [x, y])
  */
 function render_flights(?array $aircraft, int $index, bool $tapped, ?array $route, array $request, array $config, array $trail = []): array
 {
@@ -94,16 +96,12 @@ function render_flights(?array $aircraft, int $index, bool $tapped, ?array $rout
     };
     $hint = $aircraft && !touch_locked() ? t('Trykk på et fly for å se det') : '';
     $canvas->text($hint, LEFT, 1312, 28, 'Medium', GRAY);
-    $status = t('Oppdatert ') . date('H:i', $now) . ' · adsb.lol' . $credit;
+    $status = t('Oppdatert ') . clock_time($now) . ' · adsb.lol' . $credit;
     $room = CONTENT - $canvas->textWidth($hint, 28, 'Medium') - 30;
     $canvas->text($status, RIGHT, 1312, $canvas->fit($status, 28, 'Medium', $room), 'Medium', GRAY, 'right');
 
-    // Bottom bar: back to the weather, and the plane button shown as active.
     if ($request['touch'] && !touch_locked()) {
-        $barWidth = CONTENT - FLIGHT_BUTTON_WIDTH;
-        $canvas->pillOutline(LEFT, BAR_TOP, $barWidth, BAR_HEIGHT, 3, LINE);
-        $canvas->text(t('‹  Tilbake til været'), LEFT + $barWidth / 2, BAR_TOP + BAR_HEIGHT / 2 + 1, 34, 'Medium', INK, 'center');
-        draw_flight_button($canvas, true);
+        draw_bar($canvas, 'flights');
     }
     return [$canvas->png(), $drawn];
 }

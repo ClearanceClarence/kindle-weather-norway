@@ -8,12 +8,18 @@ declare(strict_types=1);
  * already filled in.
  */
 
-const CACHE_CLEAN_EVERY = 86400;
+const CACHE_CLEAN_EVERY = 86400;     // seconds between clean-ups of the cache folder
 // How long an unused file of each kind stays in the cache folder, in seconds.
 // Files that are in use are rewritten long before this.
 const CACHE_KEEP = [
     'route_'    => 7 * 86400,
     'aircraft_' => 86400,
+    'bus_'      => 86400,
+    'waste_'    => 60 * 86400,
+    'wasteicon_' => 365 * 86400,
+    'busx_'     => 86400,
+    'busplain_' => 86400,
+    'busname_'  => 60 * 86400,
     'forecast_' => 7 * 86400,
     'nowcast_'  => 7 * 86400,
     'alerts_'   => 7 * 86400,
@@ -21,6 +27,7 @@ const CACHE_KEEP = [
     'map_'      => 30 * 86400,
 ];
 
+// The Kindle's log as the admin page shows it: how many lines, how long each, and how much one upload may hold.
 const KINDLE_LOG_LINES = 200;
 const KINDLE_LOG_LINE_LENGTH = 300;
 const KINDLE_LOG_MAX_BYTES = 65536;
@@ -115,7 +122,7 @@ function clean_cache(array $config): int
 
     $here = $config['lat'] === null ? null : sprintf('_%.4F_%.4F_', $config['lat'], $config['lon']);
     $removed = 0;
-    foreach (scandir($dir) as $name) {
+    foreach (scandir($dir) ?: [] as $name) {
         $file = $dir . '/' . $name;
         foreach (CACHE_KEEP as $prefix => $keep) {
             if (!str_starts_with($name, $prefix) || !is_file($file)) {
@@ -170,6 +177,7 @@ function kindle_log(array $config): ?array
     return ['text' => $text, 'received' => (int) filemtime($file)];
 }
 
+/** The file the Kindle's newest log lines are kept in. */
 function kindle_log_file(array $config): string
 {
     return $config['cache_dir'] . '/kindle_log.txt';

@@ -7,6 +7,13 @@ declare(strict_types=1);
  * Requested as /?view=icons&set=<name>.
  */
 
+/**
+ * Draws the icon sample; $request['set'] names the icon set.
+ *
+ * @param array<string, mixed> $request from parse_request()
+ * @param array<string, mixed> $config
+ * @return string the PNG
+ */
 function render_icon_sample(array $request, array $config): string
 {
     $previous = Canvas::$iconSet;

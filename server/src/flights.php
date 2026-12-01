@@ -64,7 +64,7 @@ const AIRCRAFT_SHAPES = [
                   'A189', 'AW10', 'S61', 'S76', 'S92', 'R22', 'R44', 'R66', 'B06', 'B407', 'B412', 'B429', 'NH90', 'H60', 'H47', 'LYNX'],
 ];
 
-// How large each silhouette is drawn on the map, as half its length in pixels.
+// The ranges offered on the flight screen, and where their buttons sit beside the map.
 const FLIGHT_RADIUS_CHOICES = [25, 50, 100, 200];   // km
 const RADIUS_BUTTONS_TOP = 258;
 const RADIUS_BUTTON_WIDTH = 124;
@@ -115,13 +115,29 @@ const AIRLINES = [
     'DOC' => 'Norsk Luftambulanse', 'HKS' => 'CHC Helikopter', 'BHL' => 'Bristow', 'NOW' => 'Luftforsvaret',
 ];
 
+/** The status line of the last HTTP answer in this request, such as "HTTP/1.1 404 Not Found", or "no answer". */
+function last_http_status(): string
+{
+    // PHP 8.4 has a function for it; before that the answer's headers land in a variable of the calling scope.
+    $headers = function_exists('http_get_last_response_headers') ? http_get_last_response_headers() : null;
+    return (string) ($headers[0] ?? 'no answer');
+}
+
 /**
  * A small JSON cache for data that changes fast. Returns the decoded
  * document, from disk if it is younger than $ttl seconds; otherwise it is
  * downloaded. Null when there is neither a download nor a copy younger
- * than $maxAge. With $post, that data is sent as a JSON POST request.
+ * than $maxAge.
+ *
+ * @param array<string, mixed>      $config
+ * @param string                    $name         the cache file's name, without ".json"
+ * @param array<string, mixed>|null $post         sent as a JSON POST request when given
+ * @param string                    $extraHeaders complete header lines, each ending in "\r\n"
+ * @param int                       $retryAfter   after a failed download, seconds to wait before trying
+ *                                                again; 0 = try at every call
+ * @return array<mixed>|null
  */
-function quick_json(array $config, string $name, string $url, int $ttl, int $maxAge, int $timeout = 5, ?array $post = null): ?array
+function quick_json(array $config, string $name, string $url, int $ttl, int $maxAge, int $timeout = 5, ?array $post = null, string $extraHeaders = '', int $retryAfter = 0): ?array
 {
     if (!is_dir($config['cache_dir'])) {
         @mkdir($config['cache_dir'], 0775, true);
@@ -129,14 +145,15 @@ function quick_json(array $config, string $name, string $url, int $ttl, int $max
     }
     $file = $config['cache_dir'] . '/' . $name . '.json';
     $age = is_file($file) ? time() - filemtime($file) : PHP_INT_MAX;
-    if ($age >= $ttl) {
+    $failedAt = $retryAfter > 0 && is_file($file . '.err') ? (int) filemtime($file . '.err') : 0;
+    if ($age >= $ttl && time() - $failedAt >= $retryAfter) {
         $http = [
             'timeout'          => $timeout,
             'ignore_errors'    => true,
             // HTTP/1.1 with "Connection: close": some services send an empty
             // answer to the older HTTP/1.0 that PHP speaks by default.
             'protocol_version' => 1.1,
-            'header'           => "User-Agent: kindle-weather-norway\r\nAccept: application/json\r\nConnection: close\r\n",
+            'header'           => "User-Agent: kindle-weather-norway\r\nAccept: application/json\r\nConnection: close\r\n" . $extraHeaders,
         ];
         if ($post !== null) {
             $http['method'] = 'POST';
@@ -151,7 +168,7 @@ function quick_json(array $config, string $name, string $url, int $ttl, int $max
             $age = 0;
         } else {
             // Keep what went wrong, for the troubleshooting report.
-            $status = $http_response_header[0] ?? 'no answer';
+            $status = function_exists('http_get_last_response_headers') ? last_http_status() : ($http_response_header[0] ?? 'no answer');
             @file_put_contents($file . '.err', $status . ' | ' . substr((string) $body, 0, 400));
         }
     }
@@ -176,20 +193,24 @@ function distance_bearing(float $lat1, float $lon1, float $lat2, float $lon2): a
 
 /**
  * Aircraft in the air within the configured range, nearest first. Null when
- * no feed answers. Each aircraft:
+ * no feed answers or no location is set. Each aircraft:
  *
  *   id       the transponder's address, used to remember a selection
  *   call     call sign, or the registration when it sends none
  *   reg      registration ("LN-RGI"), or ''
  *   type     aircraft type in words, or ''
  *   airline  from the call sign, or ''
- *   shape    the silhouette to draw: jet2, jet4, tailjet, prop2, prop4, small, fighter or heli
+ *   shape    the silhouette to draw: a key of AIRCRAFT_SHAPES, such as a320, dash8 or heli
  *   alt      altitude in meters; speed in km/h; track in degrees
  *   trend    'up', 'down' or 'level'
  *   lat, lon, km (distance from home), bearing (direction from home)
  */
 function load_aircraft(array $config): ?array
 {
+    // Without a location there is nowhere to look; the screens say so before asking.
+    if ($config['lat'] === null || $config['lon'] === null) {
+        return null;
+    }
     $lat = (float) $config['lat'];
     $lon = (float) $config['lon'];
     $radius = (int) $config['flight_radius'];
@@ -634,7 +655,7 @@ function flight_debug_text(array $config): string
                 );
             }
         }
-        // The raw answers from adsb.lol's two addresses, since their formats are not documented.
+        // The raw answer from adsb.lol, since its format is not documented.
         foreach (['route_vrs_' => 'adsb.lol'] as $prefix => $label) {
             $file = $config['cache_dir'] . '/' . $prefix . strtolower($plane['call']) . '.json';
             $raw = is_file($file) ? file_get_contents($file) : false;

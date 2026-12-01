@@ -16,6 +16,14 @@ declare(strict_types=1);
 
 const NIGHT_STEPS = ['06', '09', '12', '15', '18'];      // the hours shown in the day's outline
 
+/**
+ * Draws the night screen.
+ *
+ * @param array<string, mixed> $model   from build_model(), with what render_request() adds to it
+ * @param array<string, mixed> $request from parse_request()
+ * @param array<string, mixed> $config
+ * @return string the PNG
+ */
 function render_night(array $model, array $request, array $config): string
 {
     $canvas = new Canvas($config['width'], $config['height'], $config['font_dir']);
@@ -33,10 +41,8 @@ function render_night(array $model, array $request, array $config): string
     $canvas->text($model['place'][0], LEFT, 91, 40, 'Bold');
     $right = RIGHT;
     if ($request['touch']) {
-        $canvas->pillOutline($right - 52, 65, 52, 52, 3, LINE);
-        $canvas->stroke([[$right - 35, 82], [$right - 17, 100]], 3.5, GRAY);
-        $canvas->stroke([[$right - 17, 82], [$right - 35, 100]], 3.5, GRAY);
-        $right -= 52 + 28;
+        draw_close_button($canvas, 91);
+        $right -= CLOSE_BUTTON_SIZE + CLOSE_BUTTON_GAP;
     }
     $canvas->text($model['date'], $right, 91, 34, 'Medium', GRAY, 'right');
 
@@ -69,7 +75,7 @@ function render_night(array $model, array $request, array $config): string
         $columnWidth = CONTENT / count($steps);
         foreach ($steps as $i => $hour) {
             $x = LEFT + ($i + 0.5) * $columnWidth;
-            $canvas->text($hour['hour'], $x, 954, 32, 'Medium', GRAY, 'center');
+            $canvas->text($hour['clock'], $x, 954, 32, 'Medium', GRAY, 'center');
             $canvas->icon($hour['sym']['icon'], $x - 38, 980, 76, 1.8);
             $canvas->text($hour['temp'], $x, 1094, 46, 'Bold', INK, 'center');
         }
@@ -87,14 +93,14 @@ function render_night(array $model, array $request, array $config): string
     foreach ($cells as $i => [$label, $time]) {
         $x = LEFT + ($i + 0.5) * CONTENT / 4;
         $canvas->text($label, $x, 1192, 28, 'Medium', GRAY, 'center');
-        $canvas->text(is_int($time) ? date('H:i', $time) : '–', $x, 1244, 46, 'Bold', INK, 'center');
+        $canvas->text(is_int($time) ? clock_time($time) : '–', $x, 1244, 46, 'Bold', INK, 'center');
         if ($i > 0) {
             $canvas->rect(LEFT + $i * CONTENT / 4, 1176, 2, 92, LINE);
         }
     }
     $canvas->rect(LEFT, 1298, CONTENT, 2, LINE);
     if ($request['wake'] !== '') {
-        $canvas->text(t('Oppdateres igjen kl. ') . $request['wake'], $mid, 1372, 30, 'Medium', GRAY, 'center');
+        $canvas->text(t('Oppdateres igjen kl. ') . clock_text($request['wake']), $mid, 1372, 30, 'Medium', GRAY, 'center');
     }
 
     $canvas->invert();

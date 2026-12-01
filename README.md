@@ -74,6 +74,7 @@ Skjermene og innstillingssiden finnes på norsk og engelsk. Koden og kommentaren
 
 - **Farevarsler fra Meteorologisk institutt** som banner og varseltrekant. Banneret på Nå viser også hva som er ventet, og et trykk på banneret eller trekanten åpner en egen skjerm med hele varselet: nivå, tidsrom, område, hva som skjer, råd og konsekvenser.
 - **Nordlysvarsel:** et banner på Nå når NOAA venter nok geomagnetisk aktivitet (Kp) i de mørke timene det neste døgnet, med en merknad hvis varselet sier skyet.
+- **Renovasjon:** en egen skjerm med de neste hentedagene og de nasjonale avfallssymbolene, åpnet med søppeldunken ved siden av bussknappen. Kvelden før og morgenen når avfallet hentes, viser Nå og Stor også et bånd med hva som skal ut, for eksempel «Papir og Plast hentes i morgen». For kommunene som bruker appen MinRenovasjon.
 - **Beskjed når noe er galt:** lavt batteri eller gammelt varsel. Mister Kindle forbindelsen, viser den det sist kjente varselet og timene framover, og prøver igjen av seg selv.
 
 ### Fly over oss
@@ -82,6 +83,12 @@ Skjermene og innstillingssiden finnes på norsk og engelsk. Koden og kommentaren
 - **Flybanen:** kartet viser hvor flyet har fløyet og hvor det er på vei hvis det holder kursen.
 - **Fjorten flytegninger** etter virkelige modeller, fra A320 og Boeing 737 til propellfly, småfly, jagerfly og helikopter. Flyet du har valgt, skiller seg tydelig ut.
 - **Valgfri rekkevidde** på 25, 50, 100 eller 200 km, og oppdatering så ofte som hvert 30. sekund.
+
+### Bussavganger
+
+- **En busskjerm**, åpnet med en bussknapp ved siden av flyknappen: neste buss fra holdeplassen din i begge retninger, med de fire neste avgangene under.
+- **To holdeplasser til**, hver med sin egen knapp: alle bussene som går derfra, eller bare de som kjører videre til den andre. Nyttig for turen hjem fra to byer eller terminaler.
+- **Sanntid når den finnes.** Tidene kommer fra [Entur](https://developer.entur.no/), som dekker hele Norge. Avganger med sanntid er merket; resten er rutetider.
 
 ### Laget for en skjerm som alltid står på
 
@@ -95,7 +102,9 @@ Skjermene og innstillingssiden finnes på norsk og engelsk. Koden og kommentaren
 - **En passordbeskyttet innstillingsside** for sted, skrift, ikoner, faner, oppdateringstider, fly, nordlys og frontlys, med forhåndsvisning. Kindle henter endringene selv.
 - **Kindle-loggen på innstillingssiden**, så du ser hva Kindle gjør uten USB-kabel.
 - **Seks innebygde skrifter**, alle skrifter fra Google Fonts ved behov, og fem ikonsett.
+- **Seks topper og seks fanelinjer** å velge mellom, fra klassisk til svart bånd, blokker og minimal.
 - **Norsk eller engelsk** på skjermene og innstillingssiden. Du velger selv.
+- **Valgfrie enheter, klokke og datoformat:** °C eller °F, m/s, km/t, mph eller knop, mm eller tommer, 24 eller 12 timer.
 
 ## Skjermene
 
@@ -114,7 +123,7 @@ Skjermene og innstillingssiden finnes på norsk og engelsk. Koden og kommentaren
   </tr>
 </table>
 
-Flere skjermer: [fly over oss](docs/screenshots/flights.png), [tom himmel](docs/screenshots/flights-empty.png), [farevarsel som banner](docs/screenshots/alert.png), [lavt batteri](docs/screenshots/low-battery.png), [ingen forbindelse](docs/screenshots/offline.png), [lukker](docs/screenshots/closing.png). De samme skjermene på engelsk ligger i [docs/screenshots/en](docs/screenshots/en).
+Flere skjermer: [buss fra holdeplassen](docs/screenshots/bus.png), [bussliste](docs/screenshots/bus-list.png), [renovasjon](docs/screenshots/waste-screen.png), [varsel om henting](docs/screenshots/waste.png), [fly over oss](docs/screenshots/flights.png), [tom himmel](docs/screenshots/flights-empty.png), [farevarsel som banner](docs/screenshots/alert.png), [lavt batteri](docs/screenshots/low-battery.png), [ingen forbindelse](docs/screenshots/offline.png), [lukker](docs/screenshots/closing.png). De samme skjermene på engelsk ligger i [docs/screenshots/en](docs/screenshots/en).
 
 **Innstillingssiden** har alt på ett sted, med status fra Kindle øverst og forhåndsvisning til høyre:
 
@@ -236,6 +245,7 @@ Det stegene over ordner for deg, hvis du heller vil bruke filer:
 - **Rundgang:** slår du på «Bytt til neste fane ved hver oppdatering» på innstillingssiden, viser skjermen fanene etter tur, én for hver oppdatering, og flyskjermen også hvis du velger det. Et trykk på en fane virker som før, og runden fortsetter derfra.
 - **Bla i timene:** fanen Timer har tre sider med åtte timer på hver. Sveip opp for de neste timene og ned for de forrige. Et trykk på nedre halvdel går til neste side, og fra den siste tilbake til den første. En vanlig oppdatering går tilbake til første side.
 - **Lese et farevarsel:** når det er sendt ut farevarsel, åpner et trykk på banneret (på Nå og Stor) eller på stedsnavnet med varseltrekanten en skjerm med hele varselet. Er det flere varsler, blar du med sveip eller trykk. Linjen nederst fører tilbake til været, og det gjør også neste vanlige oppdatering. Tekstene kommer rett fra Meteorologisk institutt.
+- **Nederste linje:** fanene for været står til venstre, og ikonene for renovasjon, buss og fly til høyre på samme linje. Skjermen som er åpen, er svart. Fra en av de andre skjermene trykker du på en fane for å gå tilbake til været.
 - **Se på fly:** trykk på flyet nederst til høyre for å åpne «Fly over oss». Trykk på et fly på kartet for å se mer om det. Knappene til høyre for kartet bytter rekkevidden. Skjermen oppdateres hvert halve minutt (du velger selv hvor ofte på innstillingssiden) og går tilbake til været av seg selv etter et kvarter. «Tilbake til været» nederst lukker den med en gang.
 - **Lukk:** trykk på det svake krysset øverst til høyre. Kindle viser en avskjedsskjerm mens dens eget grensesnitt starter igjen, noe som tar omtrent et halvt minutt.
 
@@ -248,9 +258,14 @@ Slutter skjermen å svare, holder du inne av/på-knappen i omtrent 40 sekunder t
 - språk: norsk eller engelsk (se under)
 - stedsnavn og koordinater
 - kontaktadressen som sendes til Meteorologisk institutt
+- enheter: °C eller °F, vind i m/s, km/t, mph eller knop, og nedbør i mm eller tommer
+- klokke: 24 timer, eller 12 timer med am/pm, på alle skjermene
+- dato: ferdige formater for datoen øverst på skjermene, eller ditt eget skrevet som i PHPs `date()`, slik WordPress gjør (for eksempel `l j. F Y` for «Mandag 30. november 2026»). Ukedager og måneder følger språket.
 - skrift og ikonsett (se under)
 - hvilke faner som vises, hvilken som kommer først, om skjermen skal gå gjennom dem av seg selv og hvor ofte, og om berøring skal låses
 - hvor ofte skjermen oppdateres, stilletid, og hvor ofte skjermen blinker helt
+- renovasjon: egen skjerm og varsel om henting, med nøkkel, adresse, og når varselet skal vises (se under)
+- busskjermen: av eller på, holdeplassene, og hvor ofte den oppdateres (se under)
 - flyskjermen: av eller på, hvor langt den ser, hvor ofte den oppdateres, og om huset i midten og flyplassene skal vises
 - nordlysvarselet: av eller på, og Kp-grensen som utløser det
 - frontlysets styrke og tider, og en egen styrke når Kindle står til lading
@@ -294,6 +309,35 @@ Vil du heller bygge inn en skrift, legger du en vanlig og en fet fontfil i `serv
 | `bold` | Kraftige strekikoner | [Weather Icons](https://github.com/erikflowers/weather-icons) |
 
 Bildesettene ligger som PNG-filer i `server/icons/`. `tools/build-icons.py` bygger dem på nytt fra originalfilene.
+
+**Renovasjon**
+
+Under «Renovasjon» slår du på renovasjonsskjermen og varselet om henting. Skjermen åpnes med søppeldunken nederst til høyre, til venstre for buss og fly, og viser neste henting stort og de neste hentedagene under. Hentedagene kommer fra Norkart (Komtek), som står bak appen MinRenovasjon; finner du adressen din i appen, virker det her også.
+
+- **Nøkkel:** tjenesten krever en nøkkel (`RenovasjonAppKey`) som du får fra Norkart. Den lagres bare i innstillingene dine.
+- **Adressen:** søk den opp, så fylles kommunenummer, gatenavn, gatekode (adressekoden) og husnummer ut fra Kartverkets adresseregister.
+- **Når varselet vises:** dagen før fra klokka du velger (16 som standard), og på hentedagen fram til klokka 12. Et farevarsel, nordlysvarsel eller lavt batteri går foran.
+- **I runden:** med rundgang på kan renovasjonsskjermen ta en tur etter fanene, enten alltid, eller bare dagen før og på hentedagen.
+- **Symbolene** er de nasjonale avfallssymbolene. Serveren henter dem én gang og gjør dem om til gråtoner.
+- Norkart oppgir de to neste hentingene for hver avfallstype, så skjermen viser noen få hentedager fram i tid og ikke en hel kalender. Rapporten `waste.php?debug=1` viser hva Norkart svarte.
+
+I `config.php` heter innstillingene `waste`, `waste_key`, `waste_municipality`, `waste_street`, `waste_street_code`, `waste_house`, `waste_from` og `waste_rotate` (`off`, `pickup` eller `always`).
+
+**Buss**
+
+Under «Buss» slår du på bussknappen og velger holdeplasser. De skrives som Entur-nummer, for eksempel `NSR:StopPlace:337`; et bart tall holder. Du finner nummeret ved å søke opp holdeplassen på [stoppested.entur.org](https://stoppested.entur.org/).
+
+- **Navn på skjermen:** hver holdeplass kan få et eget, kortere navn på knappen og i overskriften, for eksempel «Landmannstorget» i stedet for Enturs «Skien Landmannstorget». Står feltet tomt, brukes navnet fra Entur.
+- **Avvik og avlysninger:** en melding fra Entur om forsinkelser, omkjøringer eller annet som gjelder avgangene, vises i et svart bånd nederst. Innstilte avganger er strøket over i listene; fra hjemmeholdeplassen vises neste buss som faktisk går, med en melding om den innstilte.
+- **Gangtid:** oppgir du hvor mange minutter det tar å gå til hjemmeholdeplassen, viser skjermen den første bussen du rekker, og «Gå om 12 min».
+- **Skjul linjer:** linjenumre du aldri tar, skilt med komma.
+- **I runden:** med rundgang på kan busskjermen ta en tur mellom to klokkeslett, om ønskelig bare mandag til fredag.
+- **Utseende:** «Klassisk» viser klokkeslettet stort, med en prikk for sanntid. «Tavle» følger tavlene på holdeplassene: minuttene som står igjen er det store tallet, «ca» foran betyr rutetid uten sanntid, annenhver rad er skyggelagt, og ti avganger får plass i stedet for åtte.
+- **Hjemmeholdeplass:** vises først, med neste buss i hver retning (hver side av veien) i stor skrift.
+- **Holdeplass A og B:** hver får sin egen knapp på busskjermen og viser alle bussene som går derfra. Slår du på «Vis bare bussene mellom de to», vises fra A bare bussene som senere stopper på B, og fra B bare de som senere stopper på A; feltet «Retningen kalles» bestemmer da linjen under overskriften, for eksempel «Busser mot Skien».
+- **Oppdatering:** busskjermen hentes på nytt hvert minutt mens den er åpen (30–600 sekunder), uten at hele skjermen blinker, og går tilbake til været av seg selv etter et kvarter.
+
+I `config.php` heter innstillingene `bus`, `bus_stop`, `bus_name`, `bus_stop_a`, `bus_name_a`, `bus_toward_a`, `bus_stop_b`, `bus_name_b`, `bus_toward_b`, `bus_only_between`, `bus_style` (`classic` eller `board`), `bus_hide_lines`, `bus_walk`, `bus_rotate`, `bus_rotate_from`, `bus_rotate_to`, `bus_rotate_weekdays` og `bus_interval`. Bussrapporten, `bus.php?debug=1`, viser hva Entur svarte for hver holdeplass.
 
 **Serverfil** (`server/config.php`, valgfri): de samme serverinnstillingene som en fil. Se `config.example.php`.
 
@@ -375,6 +419,7 @@ Skriptet på Kindle fører logg i `kindle-weather/log.txt`, som du ser over USB.
 | Trykk treffer feil fane | Din Kindle melder trykk i en annen målestokk enn skjermen. Juster områdene øverst i skriptet |
 | Sertifikatfeil fra curl i loggen | Kindle stoler ikke på HTTPS-sertifikatet til serveren. Bruk `http://` hvis webhotellet tilbyr det |
 | Skygger bygger seg opp | Senk «Full oppfrisking» på innstillingssiden |
+| «Ingen avganger å vise» på busskjermen | Teksten under sier hvorfor: ingen kontakt med Entur, ukjent holdeplass, eller ingen busser de neste timene. Åpne `bus.php?debug=1` for å se svaret fra Entur |
 | «Får ikke kontakt med flytjenesten» | Serveren når ikke adsb.lol eller adsb.fi. Skjermen prøver igjen ved neste oppdatering |
 | Flykartet har land der det skal være vann, eller omvendt | Silhuetten lages ut fra fargene i kartet. Juster `WATER_BLUENESS` i `src/flightmap.php` og slett filene som begynner med `map_` i `cache` |
 | Flykartet viser bare en grov kystlinje | Serveren fikk ikke hentet kartet fra Kartverket eller OpenStreetMap. Den prøver igjen etter seks timer. Utenfor Norden er reservekystlinjen svært grov |
@@ -406,6 +451,8 @@ server/                     bildeserveren (last opp denne mappen)
   index.php                 inngangen: én forespørsel inn, én PNG ut
   admin.php                 innstillingssiden, beskyttet med passord
   flights.php               flyskjermen «Fly over oss», som egen inngang
+  bus.php                   busskjermen, som egen inngang
+  waste.php                 renovasjonsskjermen, som egen inngang
   config.example.php        mal for den valgfrie config.php (ikke i git)
   fonts/                    skriftene, med lisensene sine
   icons/                    ikonsettene med lisenser
@@ -417,6 +464,8 @@ server/                     bildeserveren (last opp denne mappen)
     settings.php            innstillinger: standardverdier, kontroll, lagring
     fonts.php               skriftlisten og nedlasting fra Google Fonts
     flights.php             flydata: fly i nærheten, ruter, hvilket fly som er valgt
+    bus.php                 bussavganger fra Entur, og hvilken holdeplass som vises
+    waste.php               hentedager for avfall fra Norkart, og avfallssymbolene
     flightmap.php           kartet under flyene: Kartverket i Norge, OpenStreetMap ellers, kystlinje som reserve
     setup.php               sjekk av webhotellet og Kindle-filen med adressen fylt inn
     app.php                 gangen i en forespørsel: les spørringen, hent data, velg skjerm
@@ -531,6 +580,8 @@ Kindle avgjør hva et trykk betyr ut fra faste områder på skjermen: hjørnet m
 - Stedet og kontaktadressen din lagres bare på din egen server.
 - Kontaktadressen sendes bare til Meteorologisk institutt.
 - Stedssøket går fra nettleseren din rett til Kartverket.
+- Varselet om søppelhenting sender adressen (kommunenummer, gatenavn, gatekode og husnummer) og nøkkelen til Norkart, og henter avfallssymbolene derfra. Det skjer bare når varselet er slått på.
+- Busskjermen sender numrene på holdeplassene du har valgt til Entur, sammen med navnet på programmet (`kindleweathernorway-busscreen`). Verken stedet ditt eller kontaktadressen sendes. Slår du av bussknappen, og ingen åpner `bus.php`, skjer ikke dette.
 - Flyskjermen sender koordinatene dine (avrundet til fire desimaler) til adsb.lol eller adsb.fi for å spørre etter fly i nærheten, kallesignalet til det valgte flyet til adsb.lol og adsbdb.com, og ber Kartverket (i Norge) eller OpenStreetMap (ellers) om kartet rundt stedet ditt, én gang per sted. Kontaktadressen sendes ikke til noen av dem. Slår du av flyknappen, og ingen åpner `flights.php`, skjer ingenting av dette.
 - Kindle snakker bare med din egen server.
 
@@ -538,6 +589,8 @@ Kindle avgjør hva et trykk betyr ut fra faste områder på skjermen: hjørnet m
 
 - Værdata fra [Meteorologisk institutt](https://api.met.no/), lisensiert under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Skjermen krediterer dem på hver skjerm, slik vilkårene ber om.
 - Stedssøk: [Kartverkets](https://www.kartverket.no/api-og-data) åpne adresse- og stedsnavnregistre.
+- Hentedager og avfallssymboler: [Norkart](https://www.norkart.no/) (Komtek, MinRenovasjon).
+- Bussavganger: [Entur](https://developer.entur.no/), under Norsk lisens for offentlige data (NLOD).
 - Flydata: [adsb.lol](https://adsb.lol/) og [adsb.fi](https://adsb.fi/), drevet av frivillige med egne mottakere. Ruter fra adsb.lol og [adsbdb.com](https://www.adsbdb.com/).
 - Flykart: silhuetten lages av det topografiske kartet fra [Kartverket](https://www.kartverket.no/api-og-data) (CC BY 4.0) i Norge og av kartet fra [OpenStreetMap](https://www.openstreetmap.org/copyright) (© OpenStreetMap-bidragsyterne, ODbL) ellers, med kystlinje fra [Natural Earth](https://www.naturalearthdata.com/) (fritt å bruke) som reserve.
 - Flyplasser: [OurAirports](https://ourairports.com/) (fritt å bruke).

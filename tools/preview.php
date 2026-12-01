@@ -33,6 +33,12 @@ $config = [
     'icon_set'    => $argv[2] ?? 'outline',
     'font'        => $argv[3] ?? 'inter',
     'language'    => $argv[4] ?? 'no',
+    'bus_style'   => $argv[5] ?? 'classic',
+    'clock'       => $argv[6] ?? '24',
+    'date_format' => $argv[7] ?? '',
+    'temp_unit'   => $argv[8] ?? 'c',
+    'wind_unit'   => $argv[9] ?? 'ms',
+    'rain_unit'   => $argv[10] ?? 'mm',
     'timezone'    => 'Europe/Oslo',
     'width'       => 1072,
     'height'      => 1448,
@@ -43,6 +49,9 @@ $config = [
     'cache_dir'   => sys_get_temp_dir() . '/kindle-weather-preview-' . getmypid(),
 ] + SETTING_DEFAULTS;
 language($config['language']);
+clock_style($config['clock']);
+date_pattern($config['date_format']);
+units(['temp_unit' => $config['temp_unit'], 'wind_unit' => $config['wind_unit'], 'rain_unit' => $config['rain_unit']]);
 date_default_timezone_set($config['timezone']);
 ini_set('memory_limit', '256M');
 
@@ -88,6 +97,31 @@ file_put_contents("$out/flights-tapped.png", render_flight_request($config, ['ba
 write_sample_flights($config, true);
 file_put_contents("$out/flights-empty.png", render_flight_request($config, ['batt' => '84', 'x' => '1']));
 echo "$out/flights.png\n$out/flights-tapped.png\n$out/flights-empty.png\n";
+
+// The bus screen: the home stop, then one of the other boards after a tap on its button.
+$config = ['bus' => true, 'bus_stop' => 'NSR:StopPlace:1001', 'bus_stop_a' => 'NSR:StopPlace:1002', 'bus_toward_a' => 'Skien',
+    'bus_stop_b' => 'NSR:StopPlace:1003', 'bus_toward_b' => 'Porsgrunn', 'bus_only_between' => false, 'bus_walk' => (int) ($argv[11] ?? 0)] + $config;
+write_sample_buses($config);
+file_put_contents("$out/bus.png", render_bus_request($config, ['batt' => '84', 'x' => '1', 'open' => '1']));
+[$x, $y] = bus_state($config)['buttons']['a'];
+file_put_contents("$out/bus-list.png", render_bus_request($config, ['batt' => '84', 'x' => '1', 'tap' => ($x + 20) . ',' . ($y + 20)]));
+[$x, $y] = bus_state($config)['buttons']['b'];
+file_put_contents("$out/bus-list-2.png", render_bus_request($config, ['batt' => '84', 'x' => '1', 'tap' => ($x + 20) . ',' . ($y + 20)]));
+file_put_contents("$out/now-with-bus.png", render_request($config, ['view' => 'now', 'batt' => '84', 'x' => '1']));
+echo "$out/bus.png\n$out/bus-list.png\n$out/bus-list-2.png\n$out/now-with-bus.png\n";
+
+// The notice before a waste pickup, on Nå and on Stor. It follows the time of day:
+// today's pickup before noon, tomorrow's after.
+$config = ['waste' => true, 'waste_key' => 'sample', 'waste_municipality' => '4003', 'waste_street' => 'Storgata',
+    'waste_street_code' => '12345', 'waste_house' => '1', 'waste_from' => 12] + $config;
+write_sample_data($config);
+write_sample_waste($config);
+file_put_contents("$out/waste.png", render_request($config, ['view' => 'now', 'batt' => '84', 'x' => '1']));
+file_put_contents("$out/waste-big.png", render_request($config, ['view' => 'big', 'batt' => '84', 'x' => '1']));
+// The waste screen, opened with the bin button.
+write_sample_waste($config, 3, 10);
+file_put_contents("$out/waste-screen.png", render_waste_request($config, ['batt' => '84', 'x' => '1']));
+echo "$out/waste.png\n$out/waste-big.png\n$out/waste-screen.png\n";
 
 // Remove the temporary cache.
 array_map('unlink', glob($config['cache_dir'] . '/*') ?: []);

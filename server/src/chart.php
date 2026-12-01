@@ -138,7 +138,7 @@ function draw_chart(Canvas $canvas, array $points, float $y0, array $sun = []): 
         $x = $xAtTime($event['t']);
         $lines[] = $x;
         $canvas->rect($x - 1, $top, 2, $bottom - $top, GRAY);
-        $label = t($event['up'] ? 'sol opp ' : 'sol ned ') . date('H:i', $event['t']);
+        $label = t($event['up'] ? 'sol opp ' : 'sol ned ') . clock_time($event['t']);
         $width = $canvas->textWidth($label, 20, 'Medium');
         $left = max($x0, min($x1 - $width, $x - $width / 2));
         if ($left < $labelEnd + 16) {
@@ -216,28 +216,36 @@ function draw_chart(Canvas $canvas, array $points, float $y0, array $sun = []): 
         }
         $wet = true;
         $middle = $xAt($i) + $hours / 2 * $step;
-        $canvas->text(number_format($sum, 1, decimal_mark(), ''), $middle, $bottom + 76, 28, 'Bold', INK, 'center');
+        $canvas->text(rain_number($sum), $middle, $bottom + 76, 28, 'Bold', INK, 'center');
         if ($points[$i]['pop'] !== null) {
             $canvas->text((int) (round((float) $points[$i]['pop'] / 5) * 5) . ' %', $middle, $bottom + 106, 22, 'Medium', GRAY, 'center');
         }
     }
     if ($wet) {
-        $axisLabel('mm', $bottom + 76);
+        $axisLabel(rain_unit(), $bottom + 76);
     }
 
     // Hours, each tied to the plot by a tick.
+    // With the 12-hour clock the labels are wider: one that would touch the label before it is left out.
+    $labelSize = clock_style() === '12' ? 26 : 30;
+    $labelsEnd = 0;
     foreach ($cols as $i => $x) {
         $canvas->rect($xAt($i) - 1.5, $bottom - 12, 3, 12, INK);
-        $canvas->text($points[$i]['hour'], $x, $bottom + 150, 30, 'Medium', GRAY, 'center');
+        $half = $canvas->textWidth($points[$i]['clock'], $labelSize, 'Medium') / 2;
+        if ($x - $half < $labelsEnd + 10) {
+            continue;
+        }
+        $canvas->text($points[$i]['clock'], $x, $bottom + 150, $labelSize, 'Medium', GRAY, 'center');
+        $labelsEnd = $x + $half;
     }
 
     // Wind: direction pointer, speed, and gusts in parentheses.
-    $axisLabel('m/s', $bottom + 198);
+    $axisLabel(wind_unit(), $bottom + 198);
     foreach ($cols as $i => $x) {
         $point = $points[$i];
         $canvas->pointer($x, $bottom + 198, 18, $point['dir']);
-        $speed = (string) (int) round($point['wind']);
-        $gust = $point['gust'] === null ? '' : ' (' . (int) round((float) $point['gust']) . ')';
+        $speed = (string) wind_number((float) $point['wind']);
+        $gust = $point['gust'] === null ? '' : ' (' . wind_number((float) $point['gust']) . ')';
         $w = $canvas->textWidth($speed, 30, 'Bold') + $canvas->textWidth($gust, 24, 'Medium');
         $tx = max($x0 - 4, min($x1 + 10 - $w, $x - $w / 2));
         $canvas->text($speed, $tx, $bottom + 244, 30, 'Bold');

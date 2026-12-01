@@ -64,6 +64,26 @@ function flight_button(?bool $show = null): bool
     return $on;
 }
 
+/** Whether the bottom bar shows the button that opens the waste pickup screen. Set once per request, like flight_button(). */
+function waste_button(?bool $show = null): bool
+{
+    static $on = false;
+    if ($show !== null) {
+        $on = $show;
+    }
+    return $on;
+}
+
+/** Whether the bottom bar shows the button that opens the bus screen. Set once per request, like flight_button(). */
+function bus_button(?bool $show = null): bool
+{
+    static $on = false;
+    if ($show !== null) {
+        $on = $show;
+    }
+    return $on;
+}
+
 /**
  * The tabs that are switched on, as key => label. render_request() calls
  * this with the configured list once per request; the tab bar reads it.

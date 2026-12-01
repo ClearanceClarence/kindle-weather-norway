@@ -8,6 +8,13 @@ declare(strict_types=1);
  * Only seen on a first run when the server cannot reach MET Norway.
  */
 
+/**
+ * Draws the error screen.
+ *
+ * @param array<string, mixed> $request from parse_request()
+ * @param array<string, mixed> $config
+ * @return string the PNG
+ */
 function render_error(array $request, array $config): string
 {
     $canvas = new Canvas($config['width'], $config['height'], $config['font_dir']);

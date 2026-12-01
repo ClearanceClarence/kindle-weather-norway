@@ -5,8 +5,9 @@ declare(strict_types=1);
 /*
  * Kindle weather display: admin page.
  *
- * A password-protected page for changing the settings: location, icon set,
- * tabs, and how the Kindle refreshes. Settings are saved to data/store.php
+ * A password-protected page for changing the settings: location, language
+ * and units, typeface, icon set, tabs, how the Kindle refreshes, and the
+ * flight, bus and waste screens. Settings are saved to data/store.php
  * (see src/settings.php) and take effect on the Kindle's next refresh.
  *
  * First visit: you choose a password. After that the page asks for it.
@@ -61,6 +62,14 @@ if ($store['settings'] === [] && $config['language'] === SETTING_DEFAULTS['langu
     language('en');
 }
 $form = $config;                              // what the settings form shows
+
+// The date field asks how a format would read, while it is being typed.
+if ($loggedIn && isset($_GET['date_preview']) && is_string($_GET['date_preview'])) {
+    header('Content-Type: text/plain; charset=utf-8');
+    header('Cache-Control: no-store');
+    echo date_text(time(), mb_substr($_GET['date_preview'], 0, DATE_FORMAT_MAX));
+    exit;
+}
 
 // ---------------------------------------------------------------------------
 // Actions
@@ -268,6 +277,11 @@ ob_start('translate_admin_page');
   .checks { display: flex; flex-wrap: wrap; gap: 4px 26px; }
 
   /* Choices with a sample picture (typefaces, icon sets, language) */
+  #date-choices { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #date-choices .choice small { margin-left: auto; white-space: nowrap; }
+  .row.units { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .example { display: block; padding: 12px 14px; border: 1.5px dashed var(--line); border-radius: 6px; font-weight: 600; min-height: 1.5em; }
+  .choice small code, .hint code { font: 500 .92em var(--mono, ui-monospace, monospace); }
   .choice { display: flex; flex-direction: row; align-items: center; gap: 14px; padding: 12px 14px; border: 1.5px solid var(--line); border-radius: 6px; cursor: pointer; background: var(--field); transition: border-color .12s; }
   .choice:hover { border-color: var(--soft); }
   .choice:has(input:checked) { border-color: var(--ink); box-shadow: inset 5px 0 0 var(--signal), inset 0 0 0 1.5px var(--ink); }
@@ -451,11 +465,13 @@ $battery = $lastLog !== null && preg_match_all('/battery (\d{1,3})%/', $lastLog[
       <a href="#tabs" data-panel="tabs"><span class="index">06</span>Faner</a>
       <a href="#refresh" data-panel="refresh"><span class="index">07</span>Oppdatering</a>
       <a href="#flights" data-panel="flights"><span class="index">08</span>Fly</a>
-      <a href="#aurora" data-panel="aurora"><span class="index">09</span>Nordlys</a>
-      <a href="#light" data-panel="light"><span class="index">10</span>Lys</a>
-      <a href="#password" data-panel="password"><span class="index">11</span>Bytt passord</a>
-      <a href="#log" data-panel="log"><span class="index">12</span>Kindle-logg</a>
-      <a href="#device" data-panel="device"><span class="index">13</span>Få det på Kindle</a>
+      <a href="#bus" data-panel="bus"><span class="index">09</span>Buss</a>
+      <a href="#waste" data-panel="waste"><span class="index">10</span>Renovasjon</a>
+      <a href="#aurora" data-panel="aurora"><span class="index">11</span>Nordlys</a>
+      <a href="#light" data-panel="light"><span class="index">12</span>Lys</a>
+      <a href="#password" data-panel="password"><span class="index">13</span>Bytt passord</a>
+      <a href="#log" data-panel="log"><span class="index">14</span>Kindle-logg</a>
+      <a href="#device" data-panel="device"><span class="index">15</span>Få det på Kindle</a>
     </nav>
     <div class="rail-foot">
       <form method="post"><input type="hidden" name="csrf" value="<?= $csrf ?>"><button name="action" value="logout">Logg ut</button></form>
@@ -486,6 +502,36 @@ $battery = $lastLog !== null && preg_match_all('/battery (\d{1,3})%/', $lastLog[
         <label class="choice"><input type="radio" name="language" value="<?= e($key) ?>" <?= $form['language'] === $key ? 'checked' : '' ?>> <?= e($label) ?></label>
         <?php endforeach; ?>
       </div>
+      <h3>Dato</h3>
+      <p class="hint">Hvordan datoen øverst på Kindle-skjermene skrives. Velg et ferdig format, eller skriv ditt eget med de samme tegnene som PHPs <code>date()</code>, slik WordPress gjør: <code>l</code> ukedag, <code>D</code> kort ukedag, <code>j</code> dag, <code>d</code> dag med null foran, <code>F</code> måned, <code>M</code> kort måned, <code>m</code> måned som tall, <code>Y</code> år. En omvendt skråstrek foran et tegn skriver tegnet som det er.</p>
+      <?php $dateIsPreset = $form['date_format'] === '' || in_array($form['date_format'], DATE_PRESETS, true); ?>
+      <div class="row" id="date-choices">
+        <label class="choice"><input type="radio" name="date_choice" value="" <?= $form['date_format'] === '' ? 'checked' : '' ?>> <?= e(date_text(time(), '')) ?> <small>vanlig for språket</small></label>
+        <?php foreach (DATE_PRESETS as $preset): ?>
+        <label class="choice"><input type="radio" name="date_choice" value="<?= e($preset) ?>" <?= $form['date_format'] === $preset ? 'checked' : '' ?>> <?= e(date_text(time(), $preset)) ?> <small><code><?= e($preset) ?></code></small></label>
+        <?php endforeach; ?>
+        <label class="choice"><input type="radio" name="date_choice" value="custom" <?= $dateIsPreset ? '' : 'checked' ?>> Eget format</label>
+      </div>
+      <div class="row">
+        <label>Eget format <small>PHP date()</small><input type="text" name="date_format" id="date-format" maxlength="<?= DATE_FORMAT_MAX ?>" spellcheck="false" autocomplete="off" value="<?= e($form['date_format']) ?>"></label>
+        <label>Slik blir det<output id="date-example" class="example"><?= e(date_text(time(), (string) $form['date_format'])) ?></output></label>
+      </div>
+      <h3>Klokke</h3>
+      <p class="hint">Hvordan klokkeslett skrives på Kindle-skjermene. Denne siden bruker alltid 24 timer.</p>
+      <div class="row">
+        <?php foreach (CLOCKS as $key => $label): ?>
+        <label class="choice"><input type="radio" name="clock" value="<?= e($key) ?>" <?= (string) $form['clock'] === (string) $key ? 'checked' : '' ?>> <?= e(t($label)) ?></label>
+        <?php endforeach; ?>
+      </div>
+      <h3>Enheter</h3>
+      <p class="hint">Temperatur, vind og nedbør på Kindle-skjermene. Farevarslene fra Meteorologisk institutt vises som de er skrevet.</p>
+      <?php foreach (UNITS as $kind => $choices): ?>
+      <div class="row units">
+        <?php foreach ($choices as $key => $label): ?>
+        <label class="choice"><input type="radio" name="<?= e($kind) ?>" value="<?= e($key) ?>" <?= $form[$kind] === $key ? 'checked' : '' ?>> <?= e(t($label)) ?></label>
+        <?php endforeach; ?>
+      </div>
+      <?php endforeach; ?>
     </section>
 
     <section id="place">
@@ -611,8 +657,99 @@ $battery = $lastLog !== null && preg_match_all('/battery (\d{1,3})%/', $lastLog[
       </div>
     </section>
 
+    <section id="bus">
+      <header class="section-head"><span class="index">09</span><h2>Buss</h2></header>
+      <p class="hint">En bussknapp nederst på værskjermene åpner avgangene fra holdeplassene dine. Tidene kommer fra Entur. Holdeplassene skrives som Entur-nummer, for eksempel NSR:StopPlace:337; du finner dem ved å søke på stoppested.entur.org.</p>
+      <div class="row">
+        <label class="check"><input type="checkbox" name="bus" value="1" <?= $form['bus'] ? 'checked' : '' ?>> Vis bussknappen</label>
+        <label>Oppdater busskjermen hvert <small>sekund, 30–600</small><input type="number" name="bus_interval" min="30" max="600" required value="<?= e($form['bus_interval']) ?>"></label>
+      </div>
+      <h3>Utseende</h3>
+      <p class="hint">«Tavle» følger tavlene på holdeplassene: minuttene som står igjen er det store tallet, og «ca» foran betyr rutetid uten sanntid.</p>
+      <?php foreach (BUS_STYLES as $key => $label): ?>
+      <label class="choice">
+        <input type="radio" name="bus_style" value="<?= e($key) ?>" <?= $form['bus_style'] === $key ? 'checked' : '' ?>>
+        <?= e(t($label)) ?>
+      </label>
+      <?php endforeach; ?>
+      <h3>I runden</h3>
+      <p class="hint">Med rundgang på (under «Faner») kan busskjermen ta en tur i runden, for eksempel bare om morgenen på hverdager. Samme time to ganger (0 og 0) betyr hele døgnet. Utenfor tidsrommet hopper runden over busskjermen.</p>
+      <div class="row">
+        <label class="check"><input type="checkbox" name="bus_rotate" value="1" <?= $form['bus_rotate'] ? 'checked' : '' ?>> Ta med busskjermen i runden</label>
+        <label class="check"><input type="checkbox" name="bus_rotate_weekdays" value="1" <?= $form['bus_rotate_weekdays'] ? 'checked' : '' ?>> Bare mandag til fredag</label>
+        <label>Fra klokka <small>time, 0–23</small><input type="number" name="bus_rotate_from" min="0" max="23" required value="<?= e($form['bus_rotate_from']) ?>"></label>
+        <label>Til klokka <small>time, 0–23</small><input type="number" name="bus_rotate_to" min="0" max="23" required value="<?= e($form['bus_rotate_to']) ?>"></label>
+      </div>
+      <h3>Linjer</h3>
+      <div class="row">
+        <label>Skjul disse linjene <small>valgfritt, med komma mellom: P5, 30</small><input type="text" name="bus_hide_lines" maxlength="60" value="<?= e($form['bus_hide_lines']) ?>"></label>
+        <label>Gangtid til hjemmeholdeplassen <small>minutter; 0 = ikke vis når du må gå</small><input type="number" name="bus_walk" min="0" max="60" required value="<?= e($form['bus_walk']) ?>"></label>
+      </div>
+      <p class="hint">Med gangtid viser hjemmeholdeplassen den første bussen du rekker, og når du må gå hjemmefra. Avlysninger og meldinger om avvik fra Entur vises av seg selv.</p>
+      <h3>Hjemmeholdeplass</h3>
+      <p class="hint">Vises først, med neste buss i begge retninger.</p>
+      <div class="row">
+        <label>Holdeplass <small>Entur-nummer</small><input type="text" name="bus_stop" maxlength="30" placeholder="NSR:StopPlace:337" value="<?= e($form['bus_stop']) ?>"></label>
+        <label>Navn på skjermen <small>valgfritt; tomt = navnet fra Entur</small><input type="text" name="bus_name" maxlength="30" value="<?= e($form['bus_name']) ?>"></label>
+      </div>
+      <h3>To holdeplasser til</h3>
+      <p class="hint">Hver får sin egen knapp på busskjermen, med navnet du velger, og viser alle bussene som går derfra. Fyll ut begge, eller la begge stå tomme.</p>
+      <div class="row">
+        <label class="check"><input type="checkbox" name="bus_only_between" value="1" <?= $form['bus_only_between'] ? 'checked' : '' ?>> Vis bare bussene mellom de to</label>
+        <span></span>
+      </div>
+      <p class="hint">Med bryteren på vises fra A bare bussene som kjører videre til B, og fra B bare de som kjører videre til A. «Retningen kalles» brukes da i linjen under overskriften.</p>
+      <div class="row">
+        <label>Holdeplass A <small>Entur-nummer</small><input type="text" name="bus_stop_a" maxlength="30" value="<?= e($form['bus_stop_a']) ?>"></label>
+        <label>Navn på skjermen <small>valgfritt</small><input type="text" name="bus_name_a" maxlength="30" value="<?= e($form['bus_name_a']) ?>"></label>
+        <label>Retningen kalles <small>valgfritt, for eksempel Skien</small><input type="text" name="bus_toward_a" maxlength="30" value="<?= e($form['bus_toward_a']) ?>"></label>
+      </div>
+      <div class="row">
+        <label>Holdeplass B <small>Entur-nummer</small><input type="text" name="bus_stop_b" maxlength="30" value="<?= e($form['bus_stop_b']) ?>"></label>
+        <label>Navn på skjermen <small>valgfritt</small><input type="text" name="bus_name_b" maxlength="30" value="<?= e($form['bus_name_b']) ?>"></label>
+        <label>Retningen kalles <small>valgfritt, for eksempel Porsgrunn</small><input type="text" name="bus_toward_b" maxlength="30" value="<?= e($form['bus_toward_b']) ?>"></label>
+      </div>
+    </section>
+
+    <section id="waste">
+      <header class="section-head"><span class="index">10</span><h2>Renovasjon</h2></header>
+      <p class="hint">En egen skjerm med de neste hentedagene, åpnet med søppeldunken nederst på skjermen, og et varsel på «Nå» og «Stor» kvelden før og morgenen når avfallet hentes. Hentedagene kommer fra Norkart (Komtek), som står bak appen MinRenovasjon, og finnes for kommunene som bruker den. Adressen sendes til Norkart.</p>
+      <div class="row">
+        <label class="check"><input type="checkbox" name="waste" value="1" <?= $form['waste'] ? 'checked' : '' ?>> Vis renovasjon</label>
+        <label>Vis varselet dagen før fra klokka <small>time, 12–23</small><input type="number" name="waste_from" min="12" max="23" required value="<?= e($form['waste_from']) ?>"></label>
+      </div>
+      <div class="row">
+        <label>I runden <small>med rundgang på, under «Faner»</small>
+          <select name="waste_rotate">
+            <?php foreach (WASTE_ROTATIONS as $key => $label): ?>
+            <option value="<?= e($key) ?>" <?= $form['waste_rotate'] === $key ? 'selected' : '' ?>><?= e(t($label)) ?></option>
+            <?php endforeach; ?>
+          </select>
+        </label>
+        <span></span>
+      </div>
+      <div class="row">
+        <label>Nøkkel <small>RenovasjonAppKey fra Norkart</small><input type="text" name="waste_key" maxlength="80" autocomplete="off" spellcheck="false" value="<?= e($form['waste_key']) ?>"></label>
+        <span></span>
+      </div>
+      <h3>Adressen</h3>
+      <p class="hint">Søk opp adressen, så fylles feltene ut slik adresseregisteret har dem. Søket bruker Kartverket.</p>
+      <div class="actions">
+        <input type="search" id="waste-query" placeholder="For eksempel Storgata 1 Skien" autocomplete="off" style="flex: 1 1 260px; width: auto" aria-label="Søk etter adressen avfallet hentes fra">
+        <button type="button" id="waste-search">Søk</button>
+      </div>
+      <div class="results" id="waste-results" role="status"></div>
+      <div class="row" style="margin-top: 14px">
+        <label>Kommunenummer <small>fire sifre</small><input type="text" inputmode="numeric" name="waste_municipality" maxlength="4" value="<?= e($form['waste_municipality']) ?>"></label>
+        <label>Gatenavn<input type="text" name="waste_street" maxlength="60" value="<?= e($form['waste_street']) ?>"></label>
+        <label>Gatekode <small>adressekode</small><input type="text" inputmode="numeric" name="waste_street_code" maxlength="12" value="<?= e($form['waste_street_code']) ?>"></label>
+        <label>Husnummer <small>uten bokstav</small><input type="text" inputmode="numeric" name="waste_house" maxlength="5" value="<?= e($form['waste_house']) ?>"></label>
+      </div>
+      <p class="hint">Rapporten <a href="waste.php?debug=1" target="_blank" rel="noopener">waste.php?debug=1</a> viser hva Norkart svarte, etter at du har lagret.</p>
+    </section>
+
     <section id="aurora">
-      <header class="section-head"><span class="index">09</span><h2>Nordlys</h2></header>
+      <header class="section-head"><span class="index">11</span><h2>Nordlys</h2></header>
       <p class="hint">Viser et varsel på Nå-skjermen når det er mørkt og nordlysaktiviteten (Kp, fra NOAA) er ventet å nå grensen. 5 passer for Sør-Norge. Lavere gir flere varsler, men oftere bare et svakt lys lavt i nord.</p>
       <div class="row">
         <label class="check"><input type="checkbox" name="aurora" value="1" <?= $form['aurora'] ? 'checked' : '' ?>> Vis nordlysvarsel</label>
@@ -621,7 +758,7 @@ $battery = $lastLog !== null && preg_match_all('/battery (\d{1,3})%/', $lastLog[
     </section>
 
     <section id="light">
-      <header class="section-head"><span class="index">10</span><h2>Lys</h2></header>
+      <header class="section-head"><span class="index">12</span><h2>Lys</h2></header>
       <p class="hint">Frontlyset bruker batteri. Styrke 0 holder det av hele døgnet. Når Kindle står til lading, kan lyset være sterkere: da er det på hele dagen, unntatt i stilletiden.</p>
       <div class="row">
         <label>Lysstyrke <small>0–24, 0 = av</small><input type="number" name="light_level" min="0" max="24" required value="<?= e($form['light_level']) ?>"></label>
@@ -632,7 +769,7 @@ $battery = $lastLog !== null && preg_match_all('/battery (\d{1,3})%/', $lastLog[
     </section>
 
     <section id="password">
-      <header class="section-head"><span class="index">11</span><h2>Bytt passord</h2></header>
+      <header class="section-head"><span class="index">13</span><h2>Bytt passord</h2></header>
       <p class="hint">La feltene stå tomme for å beholde passordet.</p>
       <div class="row">
         <label>Nytt passord <input type="password" name="new_password" autocomplete="new-password" minlength="<?= MIN_PASSWORD_LENGTH ?>"></label>
@@ -641,7 +778,7 @@ $battery = $lastLog !== null && preg_match_all('/battery (\d{1,3})%/', $lastLog[
     </section>
 
     <section id="log">
-      <header class="section-head"><span class="index">12</span><h2>Kindle-logg</h2></header>
+      <header class="section-head"><span class="index">14</span><h2>Kindle-logg</h2></header>
       <p class="hint">Kindle sender de nyeste linjene i loggen sin hit ved hver oppdatering, så du kan se hva den gjør uten USB-kabel.</p>
       <label class="check"><input type="checkbox" name="log_upload" value="1" <?= $form['log_upload'] ? 'checked' : '' ?>> Send loggen fra Kindle hit</label>
       <?php $kindleLog = $config['log_upload'] ? kindle_log($config) : null; ?>
@@ -654,7 +791,7 @@ $battery = $lastLog !== null && preg_match_all('/battery (\d{1,3})%/', $lastLog[
     </section>
 
     <section id="device">
-      <header class="section-head"><span class="index">13</span><h2>Få det på Kindle</h2></header>
+      <header class="section-head"><span class="index">15</span><h2>Få det på Kindle</h2></header>
       <ol>
         <li>Kindle må være jailbreaket. <a href="https://kindlemodding.org/jailbreaking/" target="_blank" rel="noopener">Slik gjør du det</a>.</li>
         <li>Last ned filen under. Adressen til denne siden er allerede skrevet inn.</li>
@@ -716,6 +853,33 @@ $battery = $lastLog !== null && preg_match_all('/battery (\d{1,3})%/', $lastLog[
     window.addEventListener('hashchange', function () {
       showPanel(location.hash.slice(1));
     });
+    // The date format: a ready-made choice fills the field, typing selects "own format",
+    // and the example beside the field follows what is written.
+    var dateField = document.getElementById('date-format');
+    var dateExample = document.getElementById('date-example');
+    var dateTimer = null;
+    function showDateExample() {
+      fetch('admin.php?date_preview=' + encodeURIComponent(dateField.value))
+        .then(function (response) { return response.ok ? response.text() : ''; })
+        .then(function (text) { dateExample.textContent = text; })
+        .catch(function () {});
+    }
+    if (dateField) {
+      document.querySelectorAll('input[name=date_choice]').forEach(function (choice) {
+        choice.addEventListener('change', function () {
+          if (choice.value !== 'custom') {
+            dateField.value = choice.value;
+            showDateExample();
+          }
+        });
+      });
+      dateField.addEventListener('input', function () {
+        document.querySelector('input[name=date_choice][value=custom]').checked = true;
+        clearTimeout(dateTimer);
+        dateTimer = setTimeout(showDateExample, 250);
+      });
+    }
+
     // A field the browser will not accept may sit in a hidden section: bring it forward.
     document.getElementById('settings').addEventListener('invalid', function (event) {
       showPanel(event.target.closest('section').id);
@@ -807,6 +971,46 @@ $battery = $lastLog !== null && preg_match_all('/battery (\d{1,3})%/', $lastLog[
         });
       }
       document.getElementById('place-search').addEventListener('click', search);
+      query.addEventListener('keydown', function (event) {
+        if (event.key === 'Enter') { event.preventDefault(); search(); }
+      });
+    })();
+
+    // The waste pickup address: look it up at Kartverket and fill in the four fields Norkart asks for.
+    (function () {
+      var query = document.getElementById('waste-query');
+      var results = document.getElementById('waste-results');
+      if (!query) { return; }
+      function search() {
+        var text = query.value.trim();
+        if (text.length < 2) { return; }
+        results.textContent = 'Søker …';
+        fetch('https://ws.geonorge.no/adresser/v1/sok?treffPerSide=6&sok=' + encodeURIComponent(text))
+          .then(function (response) { return response.ok ? response.json() : {}; })
+          .catch(function () { return {}; })
+          .then(function (answer) {
+            var hits = (answer.adresser || []).filter(function (a) { return a.kommunenummer && a.adressenavn && a.adressekode && a.nummer; });
+            results.textContent = '';
+            if (!hits.length) { results.textContent = 'Fant ingen adresser. Prøv med gate, nummer og sted.'; return; }
+            hits.forEach(function (a) {
+              var button = document.createElement('button');
+              button.type = 'button';
+              button.textContent = a.adressetekst;
+              var detail = document.createElement('small');
+              detail.textContent = [a.postnummer, a.poststed].filter(Boolean).join(' ');
+              button.appendChild(detail);
+              button.addEventListener('click', function () {
+                document.querySelector('[name=waste_municipality]').value = a.kommunenummer;
+                document.querySelector('[name=waste_street]').value = a.adressenavn;
+                document.querySelector('[name=waste_street_code]').value = a.adressekode;
+                document.querySelector('[name=waste_house]').value = a.nummer;
+                results.textContent = 'Fylt inn: ' + a.adressetekst + '. Husk å lagre.';
+              });
+              results.appendChild(button);
+            });
+          });
+      }
+      document.getElementById('waste-search').addEventListener('click', search);
       query.addEventListener('keydown', function (event) {
         if (event.key === 'Enter') { event.preventDefault(); search(); }
       });

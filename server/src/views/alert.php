@@ -17,6 +17,14 @@ declare(strict_types=1);
 const ALERT_TEXT_SIZES = [36, 32, 28];      // the body text shrinks until it fits
 const ALERT_TEXT_BOTTOM = 1284;
 
+/**
+ * Draws the alert screen; $request['page'] says which alert.
+ *
+ * @param array<string, mixed> $model   from build_model(), with what render_request() adds to it
+ * @param array<string, mixed> $request from parse_request()
+ * @param array<string, mixed> $config
+ * @return string the PNG
+ */
 function render_alert(array $model, array $request, array $config): string
 {
     $canvas = new Canvas($config['width'], $config['height'], $config['font_dir']);
@@ -66,7 +74,7 @@ function draw_alert_details(Canvas $canvas, array $alert, int $index, int $count
     }
 
     // When and where.
-    $time = fn(int $at) => $at > 0 ? t(WEEKDAYS_SHORT[(int) date('w', $at)]) . ' ' . date('H:i', $at) : '';
+    $time = fn(int $at) => $at > 0 ? t(WEEKDAYS_SHORT[(int) date('w', $at)]) . ' ' . clock_time($at) : '';
     $period = trim($time($alert['from']) . ' – ' . $time($alert['to']), ' –');
     foreach ([[t('Gjelder'), $period], [t('Område'), $alert['area']]] as $i => [$label, $value]) {
         $x = LEFT + $i * (CONTENT / 2);

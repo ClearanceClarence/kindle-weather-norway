@@ -7,6 +7,13 @@ declare(strict_types=1);
  * admin page. Requested as /?view=fonts&set=<name>.
  */
 
+/**
+ * Draws the typeface sample; $request['set'] names the typeface.
+ *
+ * @param array<string, mixed> $request from parse_request()
+ * @param array<string, mixed> $config
+ * @return string the PNG
+ */
 function render_font_sample(array $request, array $config): string
 {
     $previous = Canvas::$typeface;

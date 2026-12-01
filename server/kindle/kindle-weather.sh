@@ -64,6 +64,16 @@ FLIGHT_INTERVAL_SEC=30     # seconds between refreshes while the flight screen i
 FLIGHT_FLASH_SEC=600       # the flight screen flashes this seldom, to clear ghosting; other refreshes are quiet
 FLIGHT_TIMEOUT_MIN=15      # go back to the weather by itself after this long
 
+# The bus screen, opened with the bus button beside the plane button. The
+# stops are chosen on the admin page; BUS is normally set there too.
+BUS=0                      # 1 = show the bus button
+BUS_INTERVAL_SEC=60        # seconds between refreshes while the bus screen is showing
+
+# The waste pickup screen, opened with the bin button left of the others.
+# The key and the address are set on the admin page; WASTE is normally set there too.
+WASTE=0                    # 1 = show the bin button
+WASTE_INTERVAL_SEC=300     # seconds between refreshes while the waste screen is showing
+
 # Rotation: 1 = each scheduled refresh shows the next tab instead of the same
 # one. ROTATE_FLIGHTS=1 gives the flight screen a turn too, after the last tab.
 # Normally set on the admin page.
@@ -125,10 +135,11 @@ CLOSE_MAX_Y=220                     # ... and above this
 TABS_MIN_Y=1310                     # tab bar: below this
 TABS_LEFT=64                        # the tab bar starts here ...
 TABS_WIDTH=944                      # ... and is this wide
-SCRIPT_VERSION=v20261122            # vYYYYMMDD, the release date; written to the log and reported to the server
+SCRIPT_VERSION=v20261201.4           # vYYYYMMDD, the release date; written to the log and reported to the server
 POWER_SUPPLIES=/sys/class/power_supply   # where the kernel lists the battery and chargers
 SWIPE_MIN=150                       # a finger must move this far up or down to count as a swipe
-FLIGHT_BTN_WIDTH=92                 # the round plane button and the gap before it, at the bar's right end
+FLIGHT_BTN_WIDTH=92                 # the first icon's slice of the bar, at its right end
+BUS_BTN_WIDTH=80                    # each further icon's slice, left of the first one
 REFRESH_MAX_Y=760                   # tap-to-refresh: between the header and this
 ALERT_HEADER_MAX_Y=150              # weather alert: the place name and its triangle are above this ...
 ALERT_HEADER_MAX_X=500              # ... and left of this
@@ -276,6 +287,9 @@ load_server_settings() {
                     TOUCH_LOCK)         TOUCH_LOCK=$value ;;
                     LOG_UPLOAD)         LOG_UPLOAD=$value ;;
                     FLIGHT_INTERVAL_SEC) [ "$value" -ge 10 ] && FLIGHT_INTERVAL_SEC=$value ;;
+                    BUS)                BUS=$value ;;
+                    WASTE)              WASTE=$value ;;
+                    BUS_INTERVAL_SEC)   [ "$value" -ge 10 ] && BUS_INTERVAL_SEC=$value ;;
                 esac
                 ;;
         esac
@@ -375,15 +389,26 @@ turn_alert() {
     kill -USR1 "$MAIN_PID"
 }
 
-# True while the flight screen is open. The file "mode" holds when it was opened.
+# True while the flight, bus or waste screen is open. The file "mode" holds
+# when it was opened; the file "bus" or "waste" says that it is that screen.
 in_flights() {
     [ -f "$DIR/mode" ]
 }
 
-# Shows the flight screen. A tap position waiting in the file "tap" is
-# passed on, so the server can select the aircraft under the finger.
+# Seconds between refreshes of the screen that is open: flights, bus or waste.
+special_interval() {
+    if [ -f "$DIR/bus" ]; then echo "$BUS_INTERVAL_SEC"
+    elif [ -f "$DIR/waste" ]; then echo "$WASTE_INTERVAL_SEC"
+    else echo "$FLIGHT_INTERVAL_SEC"; fi
+}
+
+# Shows the flight screen, the bus screen or the waste screen. A tap position waiting in the
+# file "tap" is passed on, so the server can act on what is under the finger.
 FLIGHT_FLASHED=0
 refresh_flights() {
+    screen=flights
+    [ -f "$DIR/bus" ] && screen=bus
+    [ -f "$DIR/waste" ] && screen=waste
     base=${SERVER_URL%index.php}
     case "$base" in */) ;; *) base="$base/" ;; esac
     query="interval=$INTERVAL_MIN$(common_query)"
@@ -400,7 +425,7 @@ refresh_flights() {
             *) query="$query&tap=$tap" ;;
         esac
     fi
-    if fetch "${base}flights.php?$query" "$DIR/flights.png"; then
+    if fetch "${base}$screen.php?$query" "$DIR/flights.png"; then
         # The flight screen is redrawn often, so it does not flash, apart
         # from once every FLIGHT_FLASH_SEC to clear ghosting.
         if [ $(( $(date +%s) - FLIGHT_FLASHED )) -ge "$FLIGHT_FLASH_SEC" ]; then
@@ -410,17 +435,17 @@ refresh_flights() {
             show "$DIR/flights.png" quiet
         fi
         STATE=flights
-        log "refreshed flights"
+        log "refreshed $screen"
         return 0
     fi
-    log "flight refresh failed"
+    log "$screen refresh failed"
     return 1
 }
 
 # Closes the flight screen, so the next refresh shows the weather again.
 leave_flights() {
-    rm -f "$DIR/mode" "$DIR/tap" "$DIR/flights_open" "$DIR/flights_turn"
-    log "leaving the flight screen"
+    rm -f "$DIR/mode" "$DIR/tap" "$DIR/flights_open" "$DIR/flights_turn" "$DIR/bus" "$DIR/waste"
+    log "leaving the flight, bus or waste screen"
 }
 
 # True when the flight screen has been open for FLIGHT_TIMEOUT_MIN minutes.
@@ -608,22 +633,97 @@ flights_on() {
     fi
 }
 
+# True when the bus button is switched on. Read the same way as flights_on.
+bus_on() {
+    if [ -f "$DIR/server-settings.txt" ]; then
+        grep -q '^BUS=1$' "$DIR/server-settings.txt"
+    else
+        [ "$BUS" = 1 ]
+    fi
+}
+
+# True when the bin button is switched on. Read the same way as flights_on.
+waste_on() {
+    if [ -f "$DIR/server-settings.txt" ]; then
+        grep -q '^WASTE=1$' "$DIR/server-settings.txt"
+    else
+        [ "$WASTE" = 1 ]
+    fi
+}
+
+# The icons for the other screens that are switched on, from the right end of the bar.
+# Must match bar_buttons() in the server's src/layout.php.
+buttons() {
+    list=""
+    flights_on && list="flights"
+    bus_on && list="$list bus"
+    waste_on && list="$list waste"
+    echo $list
+}
+
+# The width the icons take at the right end of the bottom bar.
+# Must match bar_buttons_width() in the server's src/layout.php.
+buttons_width() {
+    set -- $(buttons)
+    if [ $# -eq 0 ]; then echo 0; else echo $((FLIGHT_BTN_WIDTH + ($# - 1) * BUS_BTN_WIDTH)); fi
+}
+
+# Which icon is at x = $1 in the bottom bar: "flights", "bus",
+# "waste", or nothing when the tap is left of them. Each button but the
+# leftmost has BUS_BTN_WIDTH; the leftmost has the rest.
+button_at() {
+    tap_x=$1
+    bar_right=$((TABS_LEFT + TABS_WIDTH))
+    [ "$tap_x" -ge $((bar_right - $(buttons_width))) ] || return 0
+    edge=$bar_right
+    last=""
+    for name in $(buttons); do
+        edge=$((edge - BUS_BTN_WIDTH))
+        last=$name
+        if [ "$tap_x" -ge "$edge" ]; then
+            echo "$name"
+            return 0
+        fi
+    done
+    echo "$last"
+}
+
+# Opens the flight screen ("flights"), the bus screen ("bus") or the waste screen ("waste").
+open_special() {
+    rm -f "$DIR/bus" "$DIR/waste"
+    case "$1" in bus|waste) : > "$DIR/$1" ;; esac
+    date +%s > "$DIR/mode"
+    : > "$DIR/flights_open"
+    rm -f "$DIR/tap" "$DIR/flights_turn"
+}
+
 # Acts on a tap at ($1, $2). Runs inside the touch watcher, so it talks to
 # the main loop with signals: TERM = close, USR1 = refresh now.
 handle_tap() {
     log "tap at x=$1 y=$2"
-    button_x=$((TABS_LEFT + TABS_WIDTH - FLIGHT_BTN_WIDTH))
+    button=""
+    [ "$2" -ge "$TABS_MIN_Y" ] && button=$(button_at "$1")
     if [ "$1" -ge "$CLOSE_MIN_X" ] && [ "$2" -le "$CLOSE_MAX_Y" ]; then
         log "close button tapped"
         kill "$MAIN_PID"
     elif touch_locked; then
         :                               # nothing but the close button reacts
     elif in_flights; then
-        if [ "$2" -ge "$TABS_MIN_Y" ]; then
-            # Bottom bar: everything but the plane button leads back to the weather.
-            [ "$1" -lt "$button_x" ] && rm -f "$DIR/mode"
+        if [ -n "$button" ]; then
+            # An icon: stay on its screen, or change to the other one.
+            open_now=flights
+            [ -f "$DIR/bus" ] && open_now=bus
+            [ -f "$DIR/waste" ] && open_now=waste
+            [ "$button" = "$open_now" ] || open_special "$button"
+        elif [ "$2" -ge "$TABS_MIN_Y" ]; then
+            # A tab: back to the weather, on that tab.
+            width=$((TABS_WIDTH - $(buttons_width)))
+            tab=$(( ($1 - TABS_LEFT) * $(tab_count) / width ))
+            [ "$tab" -lt 0 ] && tab=0
+            nth_tab "$tab" > "$DIR/view"
+            rm -f "$DIR/page" "$DIR/mode" "$DIR/bus" "$DIR/waste" "$DIR/flights_turn"
         elif [ "$2" -gt "$CLOSE_MAX_Y" ]; then
-            # On the map or the card: let the server pick the aircraft under the finger.
+            # On the screen itself: let the server act on what is under the finger.
             echo "$1,$2" > "$DIR/tap"
         fi
         kill -USR1 "$MAIN_PID"
@@ -639,16 +739,14 @@ handle_tap() {
         # The alert banner, or the warning triangle by the place name: open the alert.
         echo 0 > "$DIR/alert"
         kill -USR1 "$MAIN_PID"
-    elif [ "$2" -ge "$TABS_MIN_Y" ] && flights_on && [ "$1" -ge "$button_x" ]; then
-        # The plane button: open the flight screen.
-        date +%s > "$DIR/mode"
-        : > "$DIR/flights_open"
+    elif [ -n "$button" ]; then
+        # An icon in the bar: open its screen.
+        open_special "$button"
         kill -USR1 "$MAIN_PID"
     elif [ "$2" -ge "$TABS_MIN_Y" ]; then
-        # Tab bar: remember the chosen tab, then refresh. The plane button,
-        # when shown, takes its slice off the right end.
-        width=$TABS_WIDTH
-        flights_on && width=$((TABS_WIDTH - FLIGHT_BTN_WIDTH))
+        # Tab bar: remember the chosen tab, then refresh. The icons,
+        # when shown, take their slice off the right end.
+        width=$((TABS_WIDTH - $(buttons_width)))
         tab=$(( ($1 - TABS_LEFT) * $(tab_count) / width ))
         [ "$tab" -lt 0 ] && tab=0
         nth_tab "$tab" > "$DIR/view"
@@ -816,7 +914,7 @@ cleanup() {
 trap cleanup TERM INT
 trap 'SWITCH=1' USR1
 
-rm -f "$DIR/mode" "$DIR/tap" "$DIR/flights_open" "$DIR/flights_turn" "$DIR/alert"      # always start on the weather
+rm -f "$DIR/mode" "$DIR/tap" "$DIR/flights_open" "$DIR/flights_turn" "$DIR/alert" "$DIR/bus" "$DIR/waste"      # always start on the weather
 echo $$ > "$PIDFILE"
 log "started (version $SCRIPT_VERSION, interval $INTERVAL_MIN min, server $SERVER_URL)"
 load_view
@@ -924,14 +1022,32 @@ update_script() {
     KW_RESTARTED=1 KW_GUI_STOPPED=$GUI_STOPPED KW_LIGHT_BEFORE=$LIGHT_BEFORE exec sh "$RUN" --loop "$SOURCE"
 }
 
-# Prints what the rotation shows next: the tab after the one on screen, or
-# "flights" after the last tab when the flight screen takes part.
+# True when the bus screen takes a turn in the rotation right now. The server
+# decides, from the hours and weekdays chosen on the admin page.
+bus_turn_now() {
+    bus_on && grep -q '^ROTATE_BUS=1$' "$DIR/server-settings.txt" 2>/dev/null
+}
+
+# True when the waste screen takes a turn in the rotation right now. The
+# server decides: always, or only around a pickup day.
+waste_turn_now() {
+    waste_on && grep -q '^ROTATE_WASTE=1$' "$DIR/server-settings.txt" 2>/dev/null
+}
+
+# Prints what the rotation shows next: the tab after the one on screen, then
+# "bus", "waste" and "flights" after the last tab when those screens take part.
 next_turn() {
     turns=$TABS
+    bus_turn_now && turns="$turns bus"
+    waste_turn_now && turns="$turns waste"
     [ "$ROTATE_FLIGHTS" = 1 ] && flights_on && turns="$turns flights"
     load_view
     current=$VIEW
-    [ -f "$DIR/flights_turn" ] && current=flights
+    if [ -f "$DIR/flights_turn" ]; then
+        current=flights
+        [ -f "$DIR/bus" ] && current=bus
+        [ -f "$DIR/waste" ] && current=waste
+    fi
     first=""
     found=0
     for turn in $turns; do
@@ -992,7 +1108,8 @@ rotate() {
         log "no aircraft in range: skipping the flight screen"
         turn=${TABS%% *}
     fi
-    if [ "$turn" = flights ]; then
+    if [ "$turn" = flights ] || [ "$turn" = bus ] || [ "$turn" = waste ]; then
+        case "$turn" in bus|waste) : > "$DIR/$turn" ;; esac
         date +%s > "$DIR/mode"
         : > "$DIR/flights_open"
         : > "$DIR/flights_turn"
@@ -1018,8 +1135,9 @@ while true; do
             # The flight screen refreshes often. One the user opened stays
             # until it is closed or times out; one that is having its turn
             # in the rotation still gives way when the turn is over.
-            if [ ! -f "$DIR/flights_turn" ] || [ "$pause" -gt "$FLIGHT_INTERVAL_SEC" ]; then
-                pause=$FLIGHT_INTERVAL_SEC
+            interval=$(special_interval)
+            if [ ! -f "$DIR/flights_turn" ] || [ "$pause" -gt "$interval" ]; then
+                pause=$interval
             fi
         fi
         [ "$pause" -ge 1 ] || pause=1

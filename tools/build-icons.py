@@ -28,9 +28,14 @@ import sys
 import tempfile
 from pathlib import Path
 
-from PIL import Image, ImageChops
+from PIL import Image, ImageChops, ImageFilter
 
 SIZE = 256
+YR_LIFT_BELOW = 205      # Yr's clouds: a gray lighter than this is light enough already
+YR_LIFT_TO = 125         # the darkest cloud ends up this gray
+YR_KEEP_BELOW = 65       # darker than any cloud: the night sky's moon, which keeps its tone
+YR_WARM_ABOVE = 25       # red minus blue above this is the sun or lightning, not a cloud
+YR_THIN = 31             # shapes thinner than this many pixels (at twice the final size) are details, not clouds
 OUT = Path(__file__).resolve().parent.parent / "server" / "icons"
 
 # The ten weather kinds the display knows (see parse_symbol in src/weather.php),
@@ -95,10 +100,35 @@ def save_set(name: str, icons: dict, license_file: Path, note: str) -> None:
     print(f"{name}: {len(icons)} icons")
 
 
+def yr_gray(image: Image.Image) -> Image.Image:
+    """
+    Converts one of Yr's icons to gray. All tones are darkened so the light
+    ones survive on e-ink. That alone turns the rain and storm clouds almost
+    black, hiding the drops under them, so the clouds are lifted again into a
+    lighter band that still tells light, normal and heavy weather apart.
+
+    A cloud is recognized as a large area that is not warm in color: the sun
+    and the lightning keep their tone, and so do thin shapes such as drops,
+    snowflakes and fog lines.
+    """
+    darkened = to_gray(image, lambda v: 255 if v >= 250 else 255 * (v / 255) ** 1.9)
+    gray, alpha = darkened.getchannel("L"), darkened.getchannel("A")
+    red, _, blue, _ = image.split()
+    cool = ImageChops.subtract(red, blue).point(lambda v: 255 if v < YR_WARM_ABOVE else 0)
+    in_band = gray.point(lambda v: 255 if YR_KEEP_BELOW <= v <= YR_LIFT_BELOW else 0)
+    solid = alpha.point(lambda v: 255 if v > 200 else 0)
+    cloud = ImageChops.multiply(ImageChops.multiply(cool, in_band), solid)
+    # Opening: thin shapes vanish when the area is shrunk, and do not come back when it is grown again.
+    cloud = cloud.filter(ImageFilter.MinFilter(YR_THIN)).filter(ImageFilter.MaxFilter(YR_THIN))
+    cloud = ImageChops.multiply(cloud, in_band).filter(ImageFilter.GaussianBlur(1.5))
+    span = YR_LIFT_BELOW - YR_KEEP_BELOW
+    lifted = gray.point(lambda v: YR_LIFT_TO + max(0, v - YR_KEEP_BELOW) / span * (YR_LIFT_BELOW - YR_LIFT_TO))
+    return Image.merge("LA", (Image.composite(lifted, gray, cloud), alpha))
+
+
 def build_yr(src: Path) -> None:
     """MET Norway's own icons: one per weather code, plus the ten kinds as a fallback."""
-    darken = lambda v: 255 if v >= 250 else 255 * (v / 255) ** 1.9
-    icons = {svg.stem: to_gray(render(svg), darken) for svg in sorted((src / "weather" / "svg").glob("*.svg"))}
+    icons = {svg.stem: yr_gray(render(svg)) for svg in sorted((src / "weather" / "svg").glob("*.svg"))}
     for kind, (yr, _, _) in KINDS.items():
         icons[kind] = icons[yr]
     save_set("yr", icons, src / "LICENSE", "Weather icons by Yr / MET Norway, converted to gray. https://github.com/metno/weathericons")

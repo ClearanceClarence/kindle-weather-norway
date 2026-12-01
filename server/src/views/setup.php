@@ -7,6 +7,13 @@ declare(strict_types=1);
  * in config.php.
  */
 
+/**
+ * Draws the setup notice.
+ *
+ * @param array<string, mixed> $request from parse_request()
+ * @param array<string, mixed> $config
+ * @return string the PNG
+ */
 function render_setup(array $request, array $config): string
 {
     $canvas = new Canvas($config['width'], $config['height'], $config['font_dir']);
@@ -23,9 +30,7 @@ function render_setup(array $request, array $config): string
     $canvas->pill($mid - $width / 2, 1034, $width, 84, INK);
     $canvas->text($address, $mid, 1077, $size, 'Bold', PAPER, 'center');
     if ($request['touch']) {
-        $canvas->pillOutline(RIGHT - 52, 65, 52, 52, 3, FAINT);
-        $canvas->stroke([[RIGHT - 35, 82], [RIGHT - 17, 100]], 3.5, GRAY);
-        $canvas->stroke([[RIGHT - 17, 82], [RIGHT - 35, 100]], 3.5, GRAY);
+        draw_close_button($canvas, 91, FAINT);
     }
     return $canvas->png();
 }

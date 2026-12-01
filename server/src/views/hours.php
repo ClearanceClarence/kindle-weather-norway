@@ -13,6 +13,14 @@ declare(strict_types=1);
 
 const HOURS_PER_PAGE = 8;
 
+/**
+ * Draws one page of the "Timer" screen; $request['page'] says which.
+ *
+ * @param array<string, mixed> $model   from build_model(), with what render_request() adds to it
+ * @param array<string, mixed> $request from parse_request()
+ * @param array<string, mixed> $config
+ * @return string the PNG
+ */
 function render_hours(array $model, array $request, array $config): string
 {
     $canvas = new Canvas($config['width'], $config['height'], $config['font_dir']);
@@ -33,20 +41,22 @@ function render_hours(array $model, array $request, array $config): string
     $canvas->text(t('Kl.'), $timeX, $top + 18, 26, 'Medium', GRAY);
     $canvas->text(t('Temperatur'), $tempX, $top + 18, 26, 'Medium', GRAY, 'right');
     $canvas->text(t('Nedbør'), $rainX, $top + 18, 26, 'Medium', GRAY, 'right');
-    $canvas->text(t('Vind (kast) m/s'), $windX, $top + 18, 26, 'Medium', GRAY, 'right');
+    $canvas->text(t('Vind (kast) ') . wind_unit(), $windX, $top + 18, 26, 'Medium', GRAY, 'right');
     $canvas->rect(LEFT, $top + 38, CONTENT, 3, INK);
 
     $rowH = 128;
     $y = $top + 41;
+    $hourSize = clock_style() === '12' ? 36 : 50;      // "12 pm" is wider than "12"
+    $sunOnLastLine = false;
     foreach ($rows as $i => $hour) {
         $cy = $y + $rowH / 2;
 
         // Time, with the weekday under it on the first row and at midnight.
         if ($hour['day'] !== '' && ($i === 0 || $hour['hour'] === '00')) {
-            $canvas->text($hour['hour'], $timeX, $cy - 16, 50, 'Bold');
+            $canvas->text($hour['clock'], $timeX, $cy - 16, $hourSize, 'Bold');
             $canvas->text($hour['day'], $timeX, $cy + 28, 26, 'Medium', GRAY);
         } else {
-            $canvas->text($hour['hour'], $timeX, $cy, 50, 'Bold');
+            $canvas->text($hour['clock'], $timeX, $cy, $hourSize, 'Bold');
         }
 
         $canvas->icon($hour['sym']['icon'], $iconX, $cy - 38, 76, 1.7);
@@ -73,11 +83,13 @@ function render_hours(array $model, array $request, array $config): string
         $last = $i === count($rows) - 1;
         $canvas->rect(LEFT, $y - 2, CONTENT, $last ? 3 : 2, $last ? INK : LINE);
 
-        // Sunrise or sunset before the next row: say so on the line between them.
+        // Sunrise or sunset during this hour: say so on the line under the row,
+        // also under the last row, or it would be on no page at all.
         $sun = date_sun_info($hour['t'], $config['lat'], $config['lon']);
         foreach (['sunrise' => 'sol opp ', 'sunset' => 'sol ned '] as $key => $text) {
-            if (!$last && is_int($sun[$key]) && $sun[$key] >= $hour['t'] && $sun[$key] < $hour['t'] + 3600) {
-                $label = t($text) . date('H:i', $sun[$key]);
+            if (is_int($sun[$key]) && $sun[$key] >= $hour['t'] && $sun[$key] < $hour['t'] + 3600) {
+                $sunOnLastLine = $sunOnLastLine || $last;
+                $label = t($text) . clock_time($sun[$key]);
                 $w = $canvas->textWidth($label, 24, 'Bold');
                 $canvas->rect(LEFT, $y - 3, CONTENT, 4, INK);
                 $canvas->rect(LEFT + 150, $y - 18, $w + 28, 34, INK);
@@ -90,7 +102,7 @@ function render_hours(array $model, array $request, array $config): string
     // With the touch lock on there is no way to turn the page, so the marker
     // is left out unless the owner has asked to keep it.
     if ($pages > 1 && (!touch_locked() || $config['lock_page_dots'])) {
-        $py = $top + 41 + HOURS_PER_PAGE * $rowH + 28;
+        $py = $top + 41 + HOURS_PER_PAGE * $rowH + ($sunOnLastLine ? 38 : 28);
         $hint = match (true) {
             $page === 0          => t('Sveip opp for de neste timene'),
             $page === $pages - 1 => t('Sveip ned for de forrige timene'),

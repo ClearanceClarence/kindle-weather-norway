@@ -13,6 +13,14 @@ declare(strict_types=1);
  * would be the level at the time of the last contact.
  */
 
+/**
+ * Draws the "no connection" screen.
+ *
+ * @param array<string, mixed> $model   from build_model(), with what render_request() adds to it
+ * @param array<string, mixed> $request from parse_request()
+ * @param array<string, mixed> $config
+ * @return string the PNG
+ */
 function render_offline(array $model, array $request, array $config): string
 {
     $canvas = new Canvas($config['width'], $config['height'], $config['font_dir']);
@@ -40,13 +48,13 @@ function render_offline(array $model, array $request, array $config): string
     $canvas->text(t('Kl.'), LEFT, $top + 34, 28, 'Medium', GRAY);
     $canvas->text(t('Temperatur'), LEFT + 380, $top + 34, 28, 'Medium', GRAY, 'right');
     $canvas->text(t('Nedbør'), LEFT + 650, $top + 34, 28, 'Medium', GRAY, 'right');
-    $canvas->text(t('Vind (kast) m/s'), RIGHT, $top + 34, 28, 'Medium', GRAY, 'right');
+    $canvas->text(t('Vind (kast) ') . wind_unit(), RIGHT, $top + 34, 28, 'Medium', GRAY, 'right');
     $rowHeight = 90;
     $y = $top + 62;
     foreach (array_slice($model['hours'], 0, 9) as $i => $hour) {
         $cy = $y + $rowHeight / 2;
         $canvas->rect(LEFT, $y, CONTENT, 2, LINE);
-        $canvas->text($hour['hour'], LEFT, $cy + 2, 42, 'Bold');
+        $canvas->text($hour['clock'], LEFT, $cy + 2, clock_style() === '12' ? 34 : 42, 'Bold');
         if ($i === 0 || $hour['hour'] === '00') {
             $canvas->text($hour['day'], LEFT + 70, $cy + 4, 26, 'Medium', GRAY);
         }

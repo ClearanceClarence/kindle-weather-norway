@@ -8,6 +8,14 @@ declare(strict_types=1);
  * Each row: weekday and date, icon, description, precipitation with a bar, high / low.
  */
 
+/**
+ * Draws the "Uke" screen.
+ *
+ * @param array<string, mixed> $model   from build_model(), with what render_request() adds to it
+ * @param array<string, mixed> $request from parse_request()
+ * @param array<string, mixed> $config
+ * @return string the PNG
+ */
 function render_week(array $model, array $request, array $config): string
 {
     $canvas = new Canvas($config['width'], $config['height'], $config['font_dir']);

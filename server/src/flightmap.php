@@ -271,10 +271,12 @@ function nearby_airports(array $config, int $radius): array
     $lat = (float) $config['lat'];
     $lon = (float) $config['lon'];
     $reach = $radius / 111.0;                               // the radius in degrees of latitude
+    // A degree of longitude is shorter the farther north: at 70 degrees, a third of one at the equator.
+    $reachEastWest = $reach / max(0.05, cos(deg2rad($lat)));
     $found = [];
     foreach ($data['airports'] ?? [] as [$code, $aLat, $aLon, $large, $name]) {
         // A quick box test first; the list covers the whole world.
-        if (abs($aLat - $lat) > $reach || abs($aLon - $lon) > $reach * 2.5) {
+        if (abs($aLat - $lat) > $reach || abs($aLon - $lon) > $reachEastWest) {
             continue;
         }
         [$km] = distance_bearing($lat, $lon, (float) $aLat, (float) $aLon);
