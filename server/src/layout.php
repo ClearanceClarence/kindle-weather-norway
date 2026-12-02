@@ -227,8 +227,9 @@ function draw_alert(Canvas $canvas, array $alert, float $y, float $height): void
         // The symbols of the waste types being collected, or a bin when there are none to show.
         $iconX = LEFT + 14;
         foreach ($alert['icons'] ?? [] as $file) {
-            if ($canvas->image($file, $iconX, $cy - 23, 46, 46)) {
-                $iconX += 54;
+            [$iconWidth, $iconHeight] = waste_symbol_size($file, 46, 110);
+            if ($canvas->image($file, $iconX, $cy - $iconHeight / 2, $iconWidth, $iconHeight)) {
+                $iconX += $iconWidth + 8;
             }
         }
         if ($iconX <= LEFT + 14) {

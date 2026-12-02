@@ -364,9 +364,10 @@ Under **Waste pickup** you switch on the waste screen and the pickup banner. The
 - **Address:** search for it, and the municipality number, street name, street code and house number are filled in from Kartverket's address register.
 - **When the banner appears:** the day before from the hour you choose (16:00 by default), and on the pickup day until noon. A weather alert, an aurora notice or a low battery comes first.
 - **In the rotation:** always, or only on the day before a pickup and on the day itself.
-- **Symbols:** the national waste symbols. The server fetches each once and turns it into grayscale.
+- **Symbols:** the national waste symbols, from the address Norkart gives for each waste type. The server fetches each once and turns it into grayscale.
+- **How often it asks:** the pickup days are fetched once a month, and once more the day after each pickup, since a passed pickup uses up one of the two dates.
 
-Norkart gives the next two pickups for each waste type, so the screen shows a few pickup days ahead, not a whole calendar. The report at `waste.php?debug=1` shows what Norkart answered, without your address in it.
+Norkart gives the next two pickups for each waste type, so the screen shows a few pickup days ahead, not a whole calendar. The report at `waste.php?debug=1` shows what Norkart answered, with the waste types and the address of each symbol, but without your address in it.
 
 In `config.php` the settings are `waste`, `waste_key`, `waste_municipality`, `waste_street`, `waste_street_code`, `waste_house`, `waste_from` and `waste_rotate` (`off`, `pickup` or `always`).
 
@@ -607,7 +608,7 @@ The Kindle decides what a tap means from fixed areas of the screen: the corner w
 - A typeface from Google Fonts gets an automatic size factor. Unusually wide or tall typefaces can still collide somewhere. Look at the preview after adding one.
 - The aurora notice is a rough pointer. Kp is one number for the whole globe, forecast in three-hour steps. The default level of 5 suits southern Norway, and the aurora may still fail to show, or turn up on a night without a notice. The reading of NOAA's data is written from the documentation and has not been tried against the live service yet.
 - The flight screen shows only aircraft that volunteer receivers nearby pick up, so low-flying light aircraft and helicopters can be missing. Not every aircraft has a route, and the times are estimates that can be off by ten minutes or more.
-- Waste pickup has been tried against Norkart with one address. The names of the waste types and the gray conversion of the national symbols have not been verified against the live service yet.
+- Waste pickup has been tried against Norkart with one address, in one municipality.
 - The `cache` and `data` folders are closed to visitors with `.htaccess` files, which only Apache-like servers follow. On nginx, close the two folders in the server configuration.
 - The settings page has one password and no user accounts. Use HTTPS.
 - The reading of radar and alert data from MET Norway is written from the documentation and little used in practice so far. The same goes for the place search against Kartverket.

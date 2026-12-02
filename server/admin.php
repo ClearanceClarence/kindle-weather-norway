@@ -621,7 +621,7 @@ $battery = $lastLog !== null && preg_match_all('/battery (\d{1,3})%/', $lastLog[
         <label class="check"><input type="checkbox" name="touch_lock" value="1" <?= $form['touch_lock'] ? 'checked' : '' ?>> Lås berøring: bare lukkeknappen virker</label>
         <label class="check"><input type="checkbox" name="lock_page_dots" value="1" <?= $form['lock_page_dots'] ? 'checked' : '' ?>> Vis sideprikkene på Timer også når berøring er låst</label>
       </div>
-      <p class="hint" style="margin-top: 6px">Passer for en skjerm som henger i ro. Fanene og flyknappen tegnes da ikke, og skjermen reagerer ikke på trykk og sveip. Sammen med fanebyttet over går den gjennom skjermene av seg selv.</p>
+      <p class="hint" style="margin-top: 6px">Passer for en skjerm som henger i ro. Linjen nederst tegnes da ikke, og skjermen reagerer ikke på trykk og sveip. Sammen med fanebyttet over går den gjennom skjermene av seg selv.</p>
     </section>
 
     <section id="refresh">

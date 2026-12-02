@@ -88,7 +88,7 @@ return [
         'Bytt hvert' => 'Switch every',
         'Lås berøring: bare lukkeknappen virker' => 'Lock touch: only the close button works',
         'Vis sideprikkene på Timer også når berøring er låst' => 'Show the page dots on Hours also when touch is locked',
-        'Passer for en skjerm som henger i ro. Fanene og flyknappen tegnes da ikke, og skjermen reagerer ikke på trykk og sveip. Sammen med fanebyttet over går den gjennom skjermene av seg selv.' => 'Suits a display that hangs still. The tabs and the plane button are then not drawn, and the display does not react to taps and swipes. Together with the tab switching above, it steps through the screens by itself.',
+        'Passer for en skjerm som henger i ro. Linjen nederst tegnes da ikke, og skjermen reagerer ikke på trykk og sveip. Sammen med fanebyttet over går den gjennom skjermene av seg selv.' => 'Suits a display that hangs still. The bottom bar is then not drawn, and the display does not react to taps and swipes. Together with the tab switching above, it steps through the screens by itself.',
         'minutt, 0 = ved hver oppdatering' => 'minutes, 0 = at every refresh',
         'Startfane' => 'First tab',
         'Oppdatering' => 'Refresh',

@@ -12,9 +12,11 @@ const WASTE_TILE_HEIGHT = 300;
 const WASTE_TILE_SHADE = 236;
 const WASTE_TILE_COLUMNS = 3;          // the tiles are sized for three across; more types make them narrower
 const WASTE_SYMBOL_MAX = 180;
+const WASTE_NAME_MIN_SIZE = 28;        // a name that would be smaller than this on a tile is broken in two
 const WASTE_ROW_HEIGHT = 124;
 const WASTE_ROWS_MAX = 4;
 const WASTE_ROW_SYMBOL = 76;
+const WASTE_ROW_SYMBOL_WIDEST = 160;   // a symbol of two squares side by side, in the list
 const WASTE_ROW_LEFT = LEFT + 400;     // where the symbols start in the list
 const WASTE_DAYS_AS_WEEKS = 14;        // from here on the wait is given in weeks
 
@@ -39,10 +41,8 @@ function render_waste(?array $days, array $request, array $config): string
         draw_waste_later($canvas, $config, array_slice($days, 1, WASTE_ROWS_MAX), $today);
     }
 
-    $updated = $days === null ? null : waste_updated($config);
-    if ($updated !== null) {
-        $canvas->text(t('Oppdatert ') . clock_time($updated), LEFT, 1312, 28, 'Medium', GRAY);
-    }
+    // When the picture was made, as on the other screens; the pickup days themselves are fetched far less often.
+    $canvas->text(t('Oppdatert ') . clock_time($now), LEFT, 1312, 28, 'Medium', GRAY);
     $canvas->text(t('Data fra Norkart'), RIGHT, 1312, 28, 'Medium', GRAY, 'right');
     if ($request['touch'] && !touch_locked()) {
         draw_bar($canvas, 'waste');
@@ -67,15 +67,27 @@ function waste_wait_text(int $day, int $today): string
     return t('om ') . (int) round($count / 7) . t(' uker');
 }
 
-/** A waste type's symbol at ($x, $y), or a bin on a gray square when the symbol is missing. */
-function draw_waste_symbol(Canvas $canvas, array $config, int $id, float $x, float $y, float $size): void
+/**
+ * The size a waste type's symbol gets at $height, at most $maxWidth wide. A
+ * missing symbol is replaced by a square with a bin.
+ *
+ * @return array{0: float, 1: float} width and height
+ */
+function waste_symbol_box(array $config, int $id, float $height, float $maxWidth): array
 {
     $file = waste_icon_file($config, $id);
-    if ($file !== null && $canvas->image($file, $x, $y, $size, $size)) {
+    return $file === null ? [min($height, $maxWidth), min($height, $maxWidth)] : waste_symbol_size($file, $height, $maxWidth);
+}
+
+/** A waste type's symbol with its top left corner at ($x, $y), or a bin on a gray square when the symbol is missing. */
+function draw_waste_symbol(Canvas $canvas, array $config, int $id, float $x, float $y, float $width, float $height): void
+{
+    $file = waste_icon_file($config, $id);
+    if ($file !== null && $canvas->image($file, $x, $y, $width, $height)) {
         return;
     }
-    $canvas->rect($x, $y, $size, $size, WASTE_ICON_GRAY);
-    draw_bin_glyph($canvas, $x + $size / 2, $y + $size / 2, PAPER, $size / 76);
+    $canvas->rect($x, $y, $width, $height, WASTE_ICON_GRAY);
+    draw_bin_glyph($canvas, $x + $width / 2, $y + $height / 2, PAPER, $height / 76);
 }
 
 /** The next pickup: the date, how long until then, and a tile for each waste type. */
@@ -96,14 +108,34 @@ function draw_waste_next(Canvas $canvas, array $config, array $next, int $today)
     $x = LEFT;
     foreach ($next['types'] as $id => $name) {
         $canvas->rect($x, $top, $width, WASTE_TILE_HEIGHT, WASTE_TILE_SHADE);
-        draw_waste_symbol($canvas, $config, $id, $x + ($width - $symbol) / 2, $top + 28 + (WASTE_SYMBOL_MAX - $symbol) / 2, $symbol);
-        $canvas->text($name, $x + $width / 2, $top + 252, $canvas->fit($name, 36, 'Bold', $width - 24), 'Bold', INK, 'center');
+        // A symbol of two squares gets the tile's whole width, and is then a little lower than the others.
+        [$symbolWidth, $symbolHeight] = waste_symbol_box($config, $id, $symbol, $width - 32);
+        draw_waste_symbol($canvas, $config, $id, $x + ($width - $symbolWidth) / 2, $top + 28 + (WASTE_SYMBOL_MAX - $symbolHeight) / 2, $symbolWidth, $symbolHeight);
+        draw_waste_tile_name($canvas, $name, $x + $width / 2, $top + 252, $width - 24);
         $x += $width + WASTE_TILE_GAP;
     }
     if ($next['day'] > $today) {
         $canvas->text(t('Sett ut dunkene kvelden før'), LEFT, 660, 30, 'Medium', GRAY);
     }
     $canvas->rect(LEFT, 700, CONTENT, 3, INK);
+}
+
+/**
+ * A waste type's name centered under its symbol. A name too long for one
+ * line at a readable size, such as "Glass- og metallemballasje", gets two.
+ */
+function draw_waste_tile_name(Canvas $canvas, string $name, float $cx, float $middle, float $room): void
+{
+    $size = $canvas->fit($name, 36, 'Bold', $room);
+    if ($size >= WASTE_NAME_MIN_SIZE) {
+        $canvas->text($name, $cx, $middle, $size, 'Bold', INK, 'center');
+        return;
+    }
+    $lines = array_slice(wrap_text($canvas, $name, WASTE_NAME_MIN_SIZE, 'Bold', $room), 0, 2);
+    foreach ($lines as $i => $line) {
+        $y = $middle + ($i - (count($lines) - 1) / 2) * 34;
+        $canvas->text($line, $cx, $y, $canvas->fit($line, WASTE_NAME_MIN_SIZE, 'Bold', $room), 'Bold', INK, 'center');
+    }
 }
 
 /** The pickup days after the next one: date, wait, and small symbols with names. */
@@ -125,8 +157,8 @@ function draw_waste_later(Canvas $canvas, array $config, array $days, int $today
         $size = 0;
         foreach ([32, 27, 23] as $candidate) {
             $needed = -34;
-            foreach ($day['types'] as $name) {
-                $needed += WASTE_ROW_SYMBOL + 16 + $canvas->textWidth($name, $candidate, 'Medium') + 34;
+            foreach ($day['types'] as $id => $name) {
+                $needed += waste_symbol_box($config, $id, WASTE_ROW_SYMBOL, WASTE_ROW_SYMBOL_WIDEST)[0] + 16 + $canvas->textWidth($name, $candidate, 'Medium') + 34;
             }
             if ($needed <= $room) {
                 $size = $candidate;
@@ -135,8 +167,9 @@ function draw_waste_later(Canvas $canvas, array $config, array $days, int $today
         }
         $x = WASTE_ROW_LEFT;
         foreach ($day['types'] as $id => $name) {
-            draw_waste_symbol($canvas, $config, $id, $x, $middle - WASTE_ROW_SYMBOL / 2, WASTE_ROW_SYMBOL);
-            $x += WASTE_ROW_SYMBOL + 16;
+            [$symbolWidth, $symbolHeight] = waste_symbol_box($config, $id, WASTE_ROW_SYMBOL, WASTE_ROW_SYMBOL_WIDEST);
+            draw_waste_symbol($canvas, $config, $id, $x, $middle - $symbolHeight / 2, $symbolWidth, $symbolHeight);
+            $x += $symbolWidth + 16;
             if ($size > 0) {
                 $canvas->text($name, $x, $middle, $size, 'Medium');
                 $x += $canvas->textWidth($name, $size, 'Medium') + 34 - 16;

@@ -296,22 +296,24 @@ function write_sample_waste(array $config, int $mixedIn = 1, int $paperIn = 0): 
         ['FraksjonId' => 2, 'Tommedatoer' => [$day($paperIn), $day($paperIn + 28)]],
         ['FraksjonId' => 7, 'Tommedatoer' => [$day($paperIn), $day($paperIn + 28)]],
     ];
-    $types = [1 => ['Restavfall', [60, 60, 60]], 2 => ['Papir', [0, 110, 180]], 3 => ['Matavfall', [0, 150, 70]], 4 => ['Glass og metall', [0, 160, 170]], 7 => ['Plast', [130, 50, 140]]];
+    $types = [1 => ['Restavfall', [60, 60, 60]], 2 => ['Papp og papir', [0, 110, 180]], 3 => ['Matavfall', [0, 150, 70]], 4 => ['Glass- og metallemballasje', [0, 160, 170]], 7 => ['Plastemballasje', [130, 50, 140]]];
     $names = [];
     foreach ($types as $id => [$name, $color]) {
-        $names[] = ['Id' => $id, 'Navn' => $name];
+        // As at Norkart, the symbol's number differs from the waste type's id.
+        $icon = 'https://kttjeneste.norkart.no/Avfallssymboler/' . ($id + 10) . '.png';
+        $names[] = ['Id' => $id, 'Navn' => $name, 'Ikon' => $icon];
         // A stand-in for the national symbol: a white figure on a square in the type's color.
-        $symbol = imagecreatetruecolor(256, 256);
+        $symbol = imagecreatetruecolor($id === 4 ? 512 : 256, 256);
         imagefill($symbol, 0, 0, imagecolorallocate($symbol, ...$color));
         $white = imagecolorallocate($symbol, 255, 255, 255);
         match ($id) {
             1 => imagefilledellipse($symbol, 128, 150, 140, 140, $white) && imagefilledpolygon($symbol, [112, 92, 144, 92, 166, 44, 90, 44], $white),
             2 => imagefilledrectangle($symbol, 52, 62, 204, 94, $white) && imagefilledrectangle($symbol, 52, 110, 204, 142, $white) && imagefilledrectangle($symbol, 52, 158, 204, 190, $white),
             3 => imagefilledellipse($symbol, 104, 150, 112, 112, $white) && imagefilledellipse($symbol, 152, 150, 112, 112, $white) && imagefilledrectangle($symbol, 122, 50, 134, 100, $white),
-            4 => imagefilledrectangle($symbol, 56, 108, 112, 210, $white) && imagefilledrectangle($symbol, 72, 46, 96, 110, $white) && imagefilledrectangle($symbol, 138, 118, 204, 210, $white),
+            4 => imagefilledrectangle($symbol, 100, 108, 156, 210, $white) && imagefilledrectangle($symbol, 116, 46, 140, 110, $white) && imagefilledrectangle($symbol, 254, 0, 258, 255, $white) && imagefilledrectangle($symbol, 350, 80, 418, 210, $white),
             default => imagefilledrectangle($symbol, 88, 98, 168, 214, $white) && imagefilledrectangle($symbol, 108, 62, 148, 100, $white) && imagefilledrectangle($symbol, 102, 42, 154, 58, $white),
         };
-        imagepng(waste_gray_icon($symbol), $config['cache_dir'] . '/wasteicon_' . $id . '.png');
+        imagepng(waste_gray_icon($symbol), waste_icon_cache($config, $icon) . '.png');
     }
     file_put_contents($config['cache_dir'] . '/' . waste_cache_name($config, 'tommekalender') . '.json', json_encode($calendar));
     file_put_contents($config['cache_dir'] . '/' . waste_cache_name($config, 'fraksjoner') . '.json', json_encode($names));
