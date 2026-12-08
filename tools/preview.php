@@ -39,6 +39,7 @@ $config = [
     'temp_unit'   => $argv[8] ?? 'c',
     'wind_unit'   => $argv[9] ?? 'ms',
     'rain_unit'   => $argv[10] ?? 'mm',
+    'wind_arrows' => $argv[12] ?? 'plain',
     'timezone'    => 'Europe/Oslo',
     'width'       => 1072,
     'height'      => 1448,
@@ -52,6 +53,7 @@ language($config['language']);
 clock_style($config['clock']);
 date_pattern($config['date_format']);
 units(['temp_unit' => $config['temp_unit'], 'wind_unit' => $config['wind_unit'], 'rain_unit' => $config['rain_unit']]);
+wind_arrows($config['wind_arrows']);
 date_default_timezone_set($config['timezone']);
 ini_set('memory_limit', '256M');
 

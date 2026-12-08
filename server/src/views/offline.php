@@ -62,7 +62,7 @@ function render_offline(array $model, array $request, array $config): string
         $canvas->text($hour['temp'], LEFT + 380, $cy + 2, 44, 'Bold', INK, 'right');
         $wet = $hour['mmRaw'] >= 0.05;
         $canvas->text($wet ? $hour['mm'] : '–', LEFT + 650, $cy + 2, 36, $wet ? 'Bold' : 'Medium', $wet ? INK : FAINT, 'right');
-        $canvas->pointer(RIGHT - 18, $cy + 2, 18, $hour['dir']);
+        draw_wind_arrow($canvas, RIGHT - 18, $cy + 2, 18, $hour['dir'], $hour['windRaw']);
         $gust = $hour['gust'] === null ? '' : ' (' . $hour['gust'] . ')';
         $canvas->text($gust, RIGHT - 56, $cy + 4, 30, 'Medium', GRAY, 'right');
         $canvas->text((string) $hour['wind'], RIGHT - 56 - $canvas->textWidth($gust, 30, 'Medium'), $cy + 2, 38, 'Bold', INK, 'right');

@@ -8,14 +8,23 @@ declare(strict_types=1);
 
 // The plot's grays by how far down the sun is: the background, and the
 // fill under the curve, which is always a step darker than what is behind it.
-const PLOT_SHADE = [CIVIL_TWILIGHT => 244, NAUTICAL_TWILIGHT => 232, NIGHT => 216];
-const CURVE_FILL = [SUN_UP => 232, CIVIL_TWILIGHT => 221, NAUTICAL_TWILIGHT => 206, NIGHT => 188];
+const PLOT_SHADE = [CIVIL_TWILIGHT => 247, NAUTICAL_TWILIGHT => 240, NIGHT => 230];
+const CURVE_FILL = [SUN_UP => 238, CIVIL_TWILIGHT => 230, NAUTICAL_TWILIGHT => 220, NIGHT => 208];
+const SPLINE_PARTS = 8;             // points on the smoothed curve per hour
+const FEELS_GAP = 1.0;              // degrees "feels like" must differ from the temperature to be drawn
+const FEELS_MIN_HOURS = 4;          // and for how many hours in a row
+const FEELS_DASH = 16;              // a dash of the "feels like" line, in pixels
+const FEELS_DASH_GAP = 11;          // and the gap after it
+const LABEL_CLEARANCE = 22;         // pixels from the curve to the middle of a label beside it
+const RAIN_BAR_MAX = 66;            // the height of the wettest hour's bar
+const DAY_NAME_GRAY = 70;           // the new day's name at midnight: darker than the other gray text
 
 /**
  * Meteogram for the next 24 hours. From the top: weather icons, temperature
  * and "feels like" every third hour, the temperature curve over a labelled
  * grid, hourly precipitation hanging from the plot with amount and chance
- * where there is any, the hours, and wind.
+ * where there is any, the hours, and wind (plain arrows, or arrows with
+ * feathers for the strength; see draw_wind_arrow()).
  * $sun (from graph_sun()) shades the hours when the sun is down, darker the
  * deeper the twilight.
  */
@@ -55,13 +64,30 @@ function draw_chart(Canvas $canvas, array $points, float $y0, array $sun = []): 
     $feels = array_column($points, 'feels');
     $lowest = min($temps);
     $highest = max($temps);
-    // Draw the "feels like" curve only when it differs enough to matter.
-    $showFeels = false;
-    foreach ($points as $point) {
-        $showFeels = $showFeels || abs($point['temp'] - $point['feels']) >= 1.5;
+    // Draw the "feels like" curve only over stretches where it stays clear of the
+    // temperature for some hours. Light wind crosses the wind chill limit an hour
+    // at a time, and those dips would stick out of the curve as loose stubs.
+    $stretches = [];                    // [first hour, last hour] of each stretch
+    $from = null;
+    foreach ($points as $i => $point) {
+        $apart = abs($point['temp'] - $point['feels']) >= FEELS_GAP;
+        $from ??= $apart ? $i : null;
+        $last = $apart ? ($i === $count - 1 ? $i : null) : $i - 1;
+        if ($from !== null && $last !== null) {
+            if ($last - $from + 1 >= FEELS_MIN_HOURS) {
+                $stretches[] = [$from, $last];
+            }
+            $from = null;
+        }
     }
-    $scaleLo = $showFeels ? min($lowest, min($feels)) : $lowest;
-    $scaleHi = $showFeels ? max($highest, max($feels)) : $highest;
+    $showFeels = $stretches !== [];
+    $scaleLo = $lowest;
+    $scaleHi = $highest;
+    foreach ($stretches as [$from, $last]) {
+        $shown = array_slice($feels, $from, $last - $from + 1);
+        $scaleLo = min($scaleLo, min($shown));
+        $scaleHi = max($scaleHi, max($shown));
+    }
     $grid = match (true) {
         $scaleHi - $scaleLo <= 4  => 1,
         $scaleHi - $scaleLo <= 10 => 2,
@@ -81,8 +107,8 @@ function draw_chart(Canvas $canvas, array $points, float $y0, array $sun = []): 
             $p1 = $vals[$i];
             $p2 = $vals[$i + 1];
             $p3 = $vals[min($count - 1, $i + 2)];
-            for ($part = 0; $part < 8; $part++) {
-                $fraction = $part / 8;
+            for ($part = 0; $part < SPLINE_PARTS; $part++) {
+                $fraction = $part / SPLINE_PARTS;
                 $temperature = 0.5 * ((2 * $p1) + (-$p0 + $p2) * $fraction
                     + (2 * $p0 - 5 * $p1 + 4 * $p2 - $p3) * $fraction * $fraction
                     + (-$p0 + 3 * $p1 - 3 * $p2 + $p3) * $fraction * $fraction * $fraction);
@@ -121,7 +147,10 @@ function draw_chart(Canvas $canvas, array $points, float $y0, array $sun = []): 
             for ($y = $top; $y < $bottom; $y += 14) {
                 $canvas->rect($xAt($i) - 1, $y, 2, 8, GRAY);
             }
-            $canvas->text(t(WEEKDAYS_SHORT[(int) date('w', $point['t'])]), $xAt($i) + 10, $bottom - 18, 26, 'Medium', GRAY);
+            $day = mb_strtolower(format_date('l', $point['t']));
+            if ($xAt($i) + 10 + $canvas->textWidth($day, 24, 'Bold') <= $x1) {
+                $canvas->text($day, $xAt($i) + 10, $bottom - 20, 24, 'Bold', DAY_NAME_GRAY);
+            }
         }
     }
 
@@ -139,20 +168,39 @@ function draw_chart(Canvas $canvas, array $points, float $y0, array $sun = []): 
         $lines[] = $x;
         $canvas->rect($x - 1, $top, 2, $bottom - $top, GRAY);
         $label = t($event['up'] ? 'sol opp ' : 'sol ned ') . clock_time($event['t']);
-        $width = $canvas->textWidth($label, 20, 'Medium');
+        $width = $canvas->textWidth($label, 22, 'Medium');
         $left = max($x0, min($x1 - $width, $x - $width / 2));
         if ($left < $labelEnd + 16) {
             continue;                      // too close to the previous one, as in a very short day
         }
-        $canvas->text($label, $left, $top - 15, 20, 'Medium', GRAY);
+        $canvas->text($label, $left, $top - 16, 22, 'Medium', GRAY);
         $labelEnd = $left + $width;
     }
 
     // "Feels like" as a dashed line, under the temperature curve.
-    if ($showFeels) {
-        $dashes = $spline($feels);
-        for ($i = 0; $i + 3 < count($dashes); $i += 6) {
-            $canvas->stroke(array_slice($dashes, $i, 4), 4, GRAY);
+    foreach ($stretches as [$from, $last]) {
+        // Smoothed as if the stretch's end values carried on, so the ends do not swing towards the temperature.
+        $values = $feels;
+        foreach ($values as $i => $value) {
+            $values[$i] = $feels[max($from, min($last, $i))];
+        }
+        $line = array_slice($spline($values), $from * SPLINE_PARTS, ($last - $from) * SPLINE_PARTS + 1);
+        // Dashes of even length, however steep the line is.
+        $walked = 0.0;
+        $dash = [];
+        for ($i = 0; $i < count($line); $i++) {
+            $walked += $i > 0 ? hypot($line[$i][0] - $line[$i - 1][0], $line[$i][1] - $line[$i - 1][1]) : 0.0;
+            if (fmod($walked, FEELS_DASH + FEELS_DASH_GAP) < FEELS_DASH) {
+                $dash[] = $line[$i];
+                continue;
+            }
+            if (count($dash) > 1) {
+                $canvas->stroke($dash, 4, GRAY);
+            }
+            $dash = [];
+        }
+        if (count($dash) > 1) {
+            $canvas->stroke($dash, 4, GRAY);
         }
     }
     $canvas->stroke($curve, 7, INK);
@@ -169,26 +217,52 @@ function draw_chart(Canvas $canvas, array $points, float $y0, array $sun = []): 
         $canvas->disc($xAt($i), $yAt($points[$i]['temp']), 7.5, PAPER);
     }
 
+    // The warmest and the coldest hour, named with their values: above or below
+    // the dot, or beside it, at the first place that is clear of the curve.
+    $named = [];                        // [center x, center y, half width] of each of the two labels
+    // On a day that stays at one temperature there is nothing to name.
+    $extremes = fmt_temp($highest) === fmt_temp($lowest) ? [] : [[$iMax, t('høyest'), -36], [$iMin, t('lavest'), 36]];
+    foreach ($extremes as [$i, $word, $offset]) {
+        $label = $word . ' ' . fmt_temp($temps[$i]);
+        $half = $canvas->textWidth($label, 24, 'Bold') / 2;
+        $x = $xAt($i);
+        $y = $yAt($temps[$i]);
+        $beside = $half + 26;
+        $places = [[$x, $y + $offset], [$x, $y - $offset], [$x + $beside, $y + $offset / 2], [$x - $beside, $y + $offset / 2],
+            [$x + $beside, $y - $offset / 2], [$x - $beside, $y - $offset / 2],
+            [$x + $beside, $y + $offset * 2], [$x - $beside, $y + $offset * 2], [$x + $beside, $y - $offset * 2], [$x - $beside, $y - $offset * 2]];
+        // How far each place inside the plot is from the curve; the first one far enough wins, or else the farthest.
+        $clearance = [];
+        foreach ($places as $n => [$cx, $cy]) {
+            if ($cx - $half < $x0 + 6 || $cx + $half > $x1 - 6 || $cy < $top + 18 || $cy > $bottom - 40) {
+                continue;
+            }
+            $under = array_filter($curve, fn(array $point) => abs($point[0] - $cx) < $half + 8);
+            $clearance[$n] = min(array_map(fn(array $point) => abs($point[1] - $cy), $under));
+        }
+        $clear = array_filter($clearance, fn(float $distance) => $distance >= LABEL_CLEARANCE);
+        $best = $clear !== [] ? array_key_first($clear) : ($clearance !== [] ? array_search(max($clearance), $clearance, true) : null);
+        [$cx, $cy] = $best !== null ? $places[$best] : [max($x0 + $half + 6, min($x1 - $half - 6, $x)), $y + $offset];
+        $canvas->text($label, $cx, $cy, 24, 'Bold', INK, 'center');
+        $named[] = [$cx, $cy, $half];
+    }
+
     // Name the two curves on the curves themselves, at the first hour where
-    // both names have room and are clear of the marked highest and lowest hour.
+    // both names have room and are clear of the highest and lowest hour's labels.
     if ($showFeels) {
         for ($i = 3; $i < $count - 3; $i++) {
             $above = min(array_map($yAt, array_slice($temps, $i - 2, 5))) - 24;
             $below = max(array_map($yAt, array_slice($feels, $i - 2, 5))) + 24;
             $clearOfLines = array_filter($lines, fn(float $x) => abs($x - $xAt($i)) < 80) === [];
-            if ($clearOfLines && abs($i - $iMax) >= 3 && abs($i - $iMin) >= 3 && $above > $top + 16 && $below < $bottom - 44) {
+            $drawn = array_filter($stretches, fn(array $stretch) => $i - 2 >= $stretch[0] && $i + 2 <= $stretch[1]) !== [];
+            $clearOfLabels = array_filter($named, fn(array $label) => abs($label[0] - $xAt($i)) < $label[2] + 80
+                && min(abs($label[1] - $above), abs($label[1] - $below)) < 30) === [];
+            if ($clearOfLines && $clearOfLabels && $drawn && abs($i - $iMax) >= 2 && abs($i - $iMin) >= 2 && $above > $top + 16 && $below < $bottom - 44) {
                 $canvas->text(t('temperatur'), $xAt($i), $above, 22, 'Bold', INK, 'center');
                 $canvas->text(t('føles som'), $xAt($i), $below, 22, 'Medium', GRAY, 'center');
                 break;
             }
         }
-    }
-    foreach ([[$iMax, t('høyest'), -34], [$iMin, t('lavest'), 34]] as [$i, $label, $offset]) {
-        $y = $yAt($temps[$i]) + $offset;
-        if ($y < $top + 40 || $y > $bottom - 40) {
-            $y = $yAt($temps[$i]) - $offset;
-        }
-        $canvas->text($label, max($x0 + 40, min($x1 - 40, $xAt($i))), $y, 20, 'Medium', GRAY, 'center');
     }
 
     // Precipitation per hour hangs from the plot. Under it, for each period
@@ -198,7 +272,7 @@ function draw_chart(Canvas $canvas, array $points, float $y0, array $sun = []): 
     $maxMm = max(1.0, max($mm));
     for ($i = 0; $i < $count - 1; $i++) {
         if ($mm[$i] >= 0.05) {
-            $canvas->rect($xAt($i) + 4, $bottom + 3, $step - 8, max(6, $mm[$i] / $maxMm * 48), INK);
+            $canvas->rect($xAt($i) + 4, $bottom + 3, $step - 8, max(6, $mm[$i] / $maxMm * RAIN_BAR_MAX), INK);
         }
     }
     // The periods run between the three-hour columns; the first and the
@@ -216,14 +290,23 @@ function draw_chart(Canvas $canvas, array $points, float $y0, array $sun = []): 
         }
         $wet = true;
         $middle = $xAt($i) + $hours / 2 * $step;
-        $canvas->text(rain_number($sum), $middle, $bottom + 76, 28, 'Bold', INK, 'center');
-        if ($points[$i]['pop'] !== null) {
-            $canvas->text((int) (round((float) $points[$i]['pop'] / 5) * 5) . ' %', $middle, $bottom + 106, 22, 'Medium', GRAY, 'center');
+        $canvas->text(rain_number($sum), $middle, $bottom + 92, 28, 'Bold', INK, 'center');
+        // The chance is the highest of the period's hours: the first hour alone can be a dry one.
+        $chances = array_filter(array_column(array_slice($points, $i, $hours), 'pop'), fn($chance) => $chance !== null);
+        if ($chances !== []) {
+            $canvas->text((int) (round((float) max($chances) / 5) * 5) . ' %', $middle, $bottom + 121, 22, 'Medium', GRAY, 'center');
         }
     }
     if ($wet) {
-        $axisLabel(rain_unit(), $bottom + 76);
+        $axisLabel(rain_unit(), $bottom + 92);
     }
+
+    // With feathers the wind arrow shows the strength too and is taller, so
+    // the hours above it and the numbers below it each give it a few pixels.
+    $feathers = wind_arrows() === 'feathers';
+    $hoursY = $bottom + ($feathers ? 154 : 160);
+    $arrowY = $bottom + ($feathers ? 205 : 204);
+    $speedY = $bottom + ($feathers ? 254 : 248);
 
     // Hours, each tied to the plot by a tick.
     // With the 12-hour clock the labels are wider: one that would touch the label before it is left out.
@@ -235,22 +318,23 @@ function draw_chart(Canvas $canvas, array $points, float $y0, array $sun = []): 
         if ($x - $half < $labelsEnd + 10) {
             continue;
         }
-        $canvas->text($points[$i]['clock'], $x, $bottom + 150, $labelSize, 'Medium', GRAY, 'center');
+        $midnight = $points[$i]['hour'] === '00';
+        $canvas->text($points[$i]['clock'], $x, $hoursY, $labelSize, $midnight ? 'Bold' : 'Medium', $midnight ? INK : GRAY, 'center');
         $labelsEnd = $x + $half;
     }
 
     // Wind: direction pointer, speed, and gusts in parentheses.
-    $axisLabel(wind_unit(), $bottom + 198);
+    $axisLabel(wind_unit(), $arrowY);
     foreach ($cols as $i => $x) {
         $point = $points[$i];
-        $canvas->pointer($x, $bottom + 198, 18, $point['dir']);
+        draw_wind_arrow($canvas, $x, $arrowY, 18, $point['dir'], (float) $point['wind']);
         $speed = (string) wind_number((float) $point['wind']);
         $gust = $point['gust'] === null ? '' : ' (' . wind_number((float) $point['gust']) . ')';
         $w = $canvas->textWidth($speed, 30, 'Bold') + $canvas->textWidth($gust, 24, 'Medium');
         $tx = max($x0 - 4, min($x1 + 10 - $w, $x - $w / 2));
-        $canvas->text($speed, $tx, $bottom + 244, 30, 'Bold');
+        $canvas->text($speed, $tx, $speedY, 30, 'Bold');
         if ($gust !== '') {
-            $canvas->text($gust, $tx + $canvas->textWidth($speed, 30, 'Bold'), $bottom + 244, 24, 'Medium', GRAY);
+            $canvas->text($gust, $tx + $canvas->textWidth($speed, 30, 'Bold'), $speedY, 24, 'Medium', GRAY);
         }
     }
 }

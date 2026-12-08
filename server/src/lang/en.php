@@ -195,6 +195,7 @@ return [
     'Avfall' => 'Waste', 'og' => 'and', 'hentes i dag' => 'collected today', 'hentes i morgen' => 'collected tomorrow',
     'Varsel om henting fra klokka' => 'Pickup notice from', 'Kommunenummer, gatekode og husnummer skrives med bare tall.' => 'The municipality number, street code and house number are written with digits only.',
     'Varsel om henting trenger nøkkel og hele adressen.' => 'The pickup notice needs the key and the whole address.',
+    'Enkle piler' => 'Plain arrows', 'Piler med fjær for styrken' => 'Arrows with feathers for the strength',
     '24 timer' => '24-hour', '12 timer (am/pm)' => '12-hour (am/pm)',
     // The bus screen
     'Fikk ikke kontakt med Entur' => 'Could not reach Entur', 'Entur kjenner ikke holdeplassen' => 'Entur does not know the stop',

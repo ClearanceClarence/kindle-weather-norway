@@ -25,8 +25,9 @@ function render_graph(array $model, array $request, array $config): string
 
     $canvas->rect(LEFT, 366, CONTENT, 3, INK);
     $canvas->text(t('Neste 24 timer'), LEFT, 414, 38, 'Bold');
-    $total = array_sum(array_column($model['graph'], 'mm'));
-    $canvas->text(t('Nedbør ') . fmt_mm($total), RIGHT, 414, 26, 'Medium', GRAY, 'right');
+    // The graph's last point is the hour that starts when the 24 hours are over.
+    $total = array_sum(array_column(array_slice($model['graph'], 0, -1), 'mm'));
+    $canvas->text(t('Nedbør ') . fmt_mm($total), RIGHT, 414, 28, 'Bold', INK, 'right');
     draw_chart($canvas, $model['graph'], 452, $model['graphSun']);
 
     draw_footer($canvas, $model['updated'], $request['touch'], 'graph', $model['stale']);

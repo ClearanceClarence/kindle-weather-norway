@@ -78,6 +78,8 @@ return [
         'Eget format' => 'Own format',
         'Slik blir det' => 'How it reads',
         'Enheter' => 'Units',
+        'Vindpiler' => 'Wind arrows',
+        'Vindpilene på alle skjermene. Med fjær viser pila også styrken, slik meteorologer tegner vind: en kort fjær for 2,5 m/s, en lang for 5 m/s og et flagg for 25 m/s.' => 'The wind arrows on every screen. With feathers the arrow shows the strength too, the way meteorologists draw wind: a short feather for 2.5 m/s, a long one for 5 m/s and a flag for 25 m/s.',
         'Temperatur, vind og nedbør på Kindle-skjermene. Farevarslene fra Meteorologisk institutt vises som de er skrevet.' => 'Temperature, wind and precipitation on the Kindle screens. The weather alerts from MET Norway are shown as they are written.',
         'Klokke' => 'Clock',
         'Hvordan klokkeslett skrives på Kindle-skjermene. Denne siden bruker alltid 24 timer.' => 'How times are written on the Kindle screens. This page always uses the 24-hour clock.',

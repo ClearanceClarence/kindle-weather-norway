@@ -124,6 +124,7 @@ function hour_rows(array $byTime, array $current): array
             'mmRaw' => (float) ($entry['p1'] ?? 0),
             'pop'   => $entry['pop1'] === null ? '' : (int) (round((float) $entry['pop1'] / 5) * 5) . ' %',
             'wind'  => wind_number($entry['wind']),
+            'windRaw' => (float) $entry['wind'],   // in m/s, for the feathers on the wind arrow
             'gust'  => $entry['gust'] === null ? null : wind_number((float) $entry['gust']),
             'dir'   => $entry['dir'],
         ];
@@ -406,6 +407,7 @@ function build_model(array $forecast, int $fetched, array $config): ?array
         'range'    => t('Maks ') . fmt_temp($today['hi']) . t(' · Min ') . fmt_temp($today['lo']),
         'wind'     => wind_number($current['wind']) . ' ' . wind_unit() . ' ' . compass($current['dir']),
         'windDir'  => $current['dir'],
+        'windSpeed' => (float) $current['wind'],   // in m/s, for the feathers on the wind arrow
         'gust'     => $current['gust'] === null ? null : wind_number((float) $current['gust']),
         'uv'       => ($today['uvMax'] !== null && $today['uvMax'] >= 2.5) ? (int) round($today['uvMax']) : null,
         'moon'     => moon_phase($now),

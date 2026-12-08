@@ -74,7 +74,7 @@ function render_hours(array $model, array $request, array $config): string
             $canvas->text('–', $rainX, $cy, 42, 'Medium', FAINT, 'right');
         }
 
-        $canvas->pointer($windX - 20, $cy, 20, $hour['dir']);
+        draw_wind_arrow($canvas, $windX - 20, $cy, 20, $hour['dir'], $hour['windRaw']);
         $gust = $hour['gust'] === null ? '' : ' (' . $hour['gust'] . ')';
         $canvas->text($gust, $windX - 62, $cy + 2, 32, 'Medium', GRAY, 'right');
         $canvas->text((string) $hour['wind'], $windX - 62 - $canvas->textWidth($gust, 32, 'Medium'), $cy, 44, 'Bold', INK, 'right');

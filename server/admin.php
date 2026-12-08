@@ -532,6 +532,13 @@ $battery = $lastLog !== null && preg_match_all('/battery (\d{1,3})%/', $lastLog[
         <?php endforeach; ?>
       </div>
       <?php endforeach; ?>
+      <h3>Vindpiler</h3>
+      <p class="hint">Vindpilene på alle skjermene. Med fjær viser pila også styrken, slik meteorologer tegner vind: en kort fjær for 2,5 m/s, en lang for 5 m/s og et flagg for 25 m/s.</p>
+      <div class="row">
+        <?php foreach (WIND_ARROWS as $key => $label): ?>
+        <label class="choice"><input type="radio" name="wind_arrows" value="<?= e($key) ?>" <?= $form['wind_arrows'] === $key ? 'checked' : '' ?>> <?= e(t($label)) ?></label>
+        <?php endforeach; ?>
+      </div>
     </section>
 
     <section id="place">

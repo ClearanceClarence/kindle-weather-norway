@@ -310,6 +310,7 @@ Choose English or Norwegian under **Language**. The choice applies to the screen
 - **Date:** pick a ready-made format for the date at the top of the screens, or write your own as a PHP `date()` format, the way WordPress does: `l j. F Y` gives "Monday 30. November 2026". Weekdays and months follow the language.
 - **Clock:** 24 hours, or 12 hours with am/pm, on every screen.
 - **Units:** °C or °F; wind in m/s, km/h, mph or knots; precipitation in mm or inches.
+- **Wind arrows:** plain, or with feathers that show the strength on every screen, as on a meteorologist's wind barb: a short feather for 2.5 m/s, a long one for 5 m/s and a flag for 25 m/s. In `config.php` the setting is `wind_arrows`, with the value `plain` or `feathers`.
 
 The few lines of text the Kindle writes itself while starting, and its name in the library ("Weather" or "Værvarsel"), follow the language that was chosen when you downloaded `kindle-weather.sh`. Download the file again to change those too, or set `LANGUAGE=en` in `settings.sh`.
 

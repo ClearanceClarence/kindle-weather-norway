@@ -66,7 +66,7 @@ function render_big(array $model, array $request, array $config): string
         $room = LEFT + ($i + 1) * $colW - $x - 14;
         if ($i === 0) {
             // The pointer sits by the label, so the value gets the cell's full width like the others.
-            $canvas->pointer($x + $canvas->textWidth($label, 30, 'Medium') + 34, 1141, 20, $model['windDir']);
+            draw_wind_arrow($canvas, $x + $canvas->textWidth($label, 30, 'Medium') + 34, 1141, 20, $model['windDir'], $model['windSpeed']);
         }
         $canvas->text($value, $x, 1194, $canvas->fit($value, 46, 'Bold', $room), 'Bold');
     }

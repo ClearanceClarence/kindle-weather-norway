@@ -42,6 +42,13 @@ final class Canvas
     public static string $stamp = '';
 
     /** True after invert(): the picture is white on black. */
+    // The feathers on a wind arrow, as on a meteorologist's wind barb.
+    private const FEATHER_MS = 2.5;        // a short feather; a long one is two of them
+    private const FLAG_FEATHERS = 10;      // a filled flag stands for this many short feathers: 25 m/s
+    private const FEATHER_LENGTH = 18;     // a long feather, in pixels, on an arrow of the standard length
+    private const CALM_MS = 0.5;           // below this the wind rounds to 0 m/s and has no direction worth showing
+    private const BARB_LENGTH = 19;        // the standard half length the feathers are measured for
+
     /** The smallest size fit() hands back, however little room there is. */
     private const MIN_TEXT_SIZE = 8.0;
 
@@ -638,6 +645,62 @@ final class Canvas
                 $pts[] = [$x + sin($i * M_PI / 4) * $d, $y - cos($i * M_PI / 4) * $d];
             }
             $this->polygon($pts, $gray);
+        }
+    }
+
+    /**
+     * Wind arrow with feathers for the strength, centered on ($cx,$cy) and
+     * pointing the way the wind blows. The feathers sit at the tail, as on a
+     * wind barb: a short one for every 2.5 m/s, a long one for 5, a filled
+     * flag for 25. A light breeze is a bare arrow, and a wind that shows as 0 a small ring.
+     *
+     * @param float $len     half the arrow's length
+     * @param float $fromDeg where the wind comes from
+     * @param float $speed   the wind speed in m/s, whatever unit the screens show
+     */
+    public function barb(float $cx, float $cy, float $len, float $fromDeg, float $speed): void
+    {
+        $k = $len / self::BARB_LENGTH;                      // every measure below is for the standard length
+        $feathers = (int) round($speed / self::FEATHER_MS);
+        // A ring only when the wind shows as 0; a light breeze keeps its direction as a bare arrow.
+        if ($speed < self::CALM_MS) {
+            $this->disc($cx, $cy, 9 * $k, INK);
+            $this->disc($cx, $cy, 5 * $k, PAPER);
+            return;
+        }
+        $b = deg2rad($fromDeg + 180);
+        $along = [sin($b), -cos($b)];
+        $side = [-$along[1], $along[0]];
+        $tail = [$cx - $along[0] * $len, $cy - $along[1] * $len];
+        $head = [$cx + $along[0] * $len, $cy + $along[1] * $len];
+        // A point $forward along the shaft from the tail and $out to the side; a feather leans back a little.
+        $at = fn(float $forward, float $out = 0): array => [
+            $tail[0] + ($along[0] * ($forward - $out * 0.45) + $side[0] * $out) * $k,
+            $tail[1] + ($along[1] * ($forward - $out * 0.45) + $side[1] * $out) * $k,
+        ];
+        $stroke = max(3.0, 3.3 * $k);
+        $this->stroke([$tail, $head], $stroke, INK);
+        $this->polygon([
+            $head,
+            [$head[0] - ($along[0] * 13 - $side[0] * 7) * $k, $head[1] - ($along[1] * 13 - $side[1] * 7) * $k],
+            [$head[0] - ($along[0] * 13 + $side[0] * 7) * $k, $head[1] - ($along[1] * 13 + $side[1] * 7) * $k],
+        ], INK);
+        // The feathers lean back, so the first one starts a little in: its tip then ends level with the tail.
+        $first = self::FEATHER_LENGTH * 0.45;
+        $position = $first;
+        for ($flags = intdiv($feathers, self::FLAG_FEATHERS); $flags > 0; $flags--) {
+            $this->polygon([$at($position), $at($position, self::FEATHER_LENGTH), $at($position + 9)], INK);
+            $position += 12;
+        }
+        $feathers %= self::FLAG_FEATHERS;
+        for ($long = intdiv($feathers, 2); $long > 0; $long--) {
+            $this->stroke([$at($position), $at($position, self::FEATHER_LENGTH)], $stroke, INK);
+            $position += 7;
+        }
+        if ($feathers % 2 === 1) {
+            // A lone short feather sits a step in from the end, so it is not mistaken for a long one.
+            $position = $position === $first ? $first + 6 : $position;
+            $this->stroke([$at($position), $at($position, self::FEATHER_LENGTH / 2)], $stroke, INK);
         }
     }
 

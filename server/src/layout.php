@@ -271,6 +271,24 @@ function wrap_text(Canvas $canvas, string $text, float $size, string $weight, fl
 }
 
 /**
+ * A wind arrow centered on ($cx, $cy), pointing the way the wind blows: the
+ * plain pointer, or the arrow with feathers for the strength when that is
+ * chosen in the settings.
+ *
+ * @param float $len     half the arrow's length
+ * @param float $fromDeg where the wind comes from
+ * @param float $speed   the wind speed in m/s
+ */
+function draw_wind_arrow(Canvas $canvas, float $cx, float $cy, float $len, float $fromDeg, float $speed): void
+{
+    if (wind_arrows() === 'feathers') {
+        $canvas->barb($cx, $cy, $len, $fromDeg, $speed);
+    } else {
+        $canvas->pointer($cx, $cy, $len, $fromDeg);
+    }
+}
+
+/**
  * The notice that the Kindle needs charging, in the shape of the other
  * banners, or null while the battery is above LOW_BATTERY or unknown.
  *

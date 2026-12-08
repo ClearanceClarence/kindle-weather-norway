@@ -81,6 +81,19 @@ const UNITS = [
 const WIND_FACTORS = ['ms' => 1.0, 'kmh' => 3.6, 'mph' => 2.23694, 'kn' => 1.94384];   // from m/s
 const MM_PER_INCH = 25.4;
 
+// How the wind arrows are drawn on every screen: setting => label on the admin page.
+const WIND_ARROWS = ['plain' => 'Enkle piler', 'feathers' => 'Piler med fjær for styrken'];
+
+/** The wind arrows in use: 'plain' or 'feathers'. Give a value to set it; load_config() does. */
+function wind_arrows(?string $set = null): string
+{
+    static $style = 'plain';
+    if ($set !== null && isset(WIND_ARROWS[$set])) {
+        $style = $set;
+    }
+    return $style;
+}
+
 /** The units in use: ['temp_unit' => 'c', 'wind_unit' => 'ms', 'rain_unit' => 'mm']. Give values to set them; load_config() does. */
 function units(?array $set = null): array
 {

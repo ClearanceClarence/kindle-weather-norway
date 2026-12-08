@@ -9,7 +9,7 @@ declare(strict_types=1);
 // The version of this release: "v" and the release date, vYYYYMMDD. A second
 // release on the same day adds ".2". The Kindle script's SCRIPT_VERSION is
 // the release it last changed in.
-const APP_VERSION = 'v20261202.1';
+const APP_VERSION = 'v20261208';
 const VERSION_PATTERN = '/^v\d{8}(\.\d{1,2})?$/';
 
 require_once __DIR__ . '/i18n.php';
@@ -98,6 +98,7 @@ function load_config(string $serverDir): array
     }
     date_pattern((string) $config['date_format']);
     units(['temp_unit' => $config['temp_unit'], 'wind_unit' => $config['wind_unit'], 'rain_unit' => $config['rain_unit']]);
+    wind_arrows((string) $config['wind_arrows']);
 
     date_default_timezone_set($config['timezone']);
     ini_set('memory_limit', '256M');     // the canvas is drawn at twice the screen size

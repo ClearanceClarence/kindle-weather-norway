@@ -88,7 +88,7 @@ function render_now(array $model, array $request, array $config): string
         }
         $room = $right - $x;
         if ($i === 0) {
-            $canvas->pointer($right - 36, $at['pointer'] + $dy, 34, $model['windDir']);
+            draw_wind_arrow($canvas, $right - 36, $at['pointer'] + $dy, 34, $model['windDir'], $model['windSpeed']);
             $room -= 88;
         }
         $labelSize = $canvas->fit($label, 30, 'Medium', $room);

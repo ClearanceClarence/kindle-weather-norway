@@ -61,6 +61,7 @@ const SETTING_DEFAULTS = [
     'contact'            => '',
     'date_format'        => '',        // the date at the top, as a PHP date() format; empty = the usual one for the language
     'temp_unit'          => 'c',       // 'c' or 'f'
+    'wind_arrows'        => 'plain',   // 'plain', or 'feathers': wind arrows with feathers for the wind's strength
     'wind_unit'          => 'ms',      // 'ms', 'kmh', 'mph' or 'kn'
     'rain_unit'          => 'mm',      // 'mm' or 'in'
     'clock'              => '24',      // '24' or '12': how times are written on the screens
@@ -216,6 +217,7 @@ function validate_settings(array $input, array &$errors, array $fonts = FONTS): 
     foreach (UNITS as $kind => $choices) {
         $out[$kind] = isset($choices[$input[$kind] ?? '']) ? (string) $input[$kind] : SETTING_DEFAULTS[$kind];
     }
+    $out['wind_arrows'] = isset(WIND_ARROWS[$input['wind_arrows'] ?? '']) ? (string) $input['wind_arrows'] : SETTING_DEFAULTS['wind_arrows'];
     // The form sends a ready-made format, or "custom" and the format the owner wrote.
     $chosen = (string) ($input['date_choice'] ?? '');
     $format = $chosen === 'custom' ? (string) ($input['date_format'] ?? '') : $chosen;
