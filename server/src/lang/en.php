@@ -153,6 +153,12 @@ return [
 
     // Messages on the admin page (the page's fixed texts are in admin.en.php)
     'ukjent' => 'unknown',
+    // The admin page's front page.
+    '%s og %s' => '%s and %s', 'På' => 'On', 'Av' => 'Off', 'Hvert %d. minutt' => 'Every %d minutes',
+    'Kindle på nett' => 'Kindle online', 'Kindle ikke hørt fra' => 'Kindle not heard from',
+    'Sist hørt fra Kindle kl. %s. Neste oppdatering ventes kl. %s.' => 'Last heard from the Kindle at %s. The next refresh is expected at %s.',
+    'Sist hørt fra Kindle %s.' => 'Last heard from the Kindle %s.',
+    'Slå på «Send loggen fra Kindle hit» under «Kindle» for å se når Kindle sist var innom.' => 'Turn on "Send the Kindle\'s log here" under "Kindle" to see when the Kindle last checked in.',
     'Kindle kjører ikke samme versjon som filen her. Last ned filen på nytt, kopier den til Kindle, og start skjermen på nytt.' => 'The Kindle is not running the same version as the file here. Download the file again, copy it to the Kindle, and restart the display.',
     'Skjemaet var utløpt. Prøv igjen.' => 'The form had expired. Try again.',
     'Passordet må ha minst ' => 'The password must have at least ',
@@ -192,7 +198,7 @@ return [
     'Data fra Norkart' => 'Data from Norkart', 'Neste henting' => 'Next pickup', 'Senere' => 'Later', 'Sett ut dunkene kvelden før' => 'Put the bins out the evening before',
     ' dager' => ' days', 'i dag' => 'today', 'i morgen' => 'tomorrow',
     'l j. F' => 'l, F j', 'l j. M' => 'l, M j', ' uker' => ' weeks',
-    'Avfall' => 'Waste', 'og' => 'and', 'hentes i dag' => 'collected today', 'hentes i morgen' => 'collected tomorrow',
+    'Avfall' => 'Waste', 'hentes i dag' => 'collected today', 'hentes i morgen' => 'collected tomorrow',
     'Varsel om henting fra klokka' => 'Pickup notice from', 'Kommunenummer, gatekode og husnummer skrives med bare tall.' => 'The municipality number, street code and house number are written with digits only.',
     'Varsel om henting trenger nøkkel og hele adressen.' => 'The pickup notice needs the key and the whole address.',
     'Enkle piler' => 'Plain arrows', 'Piler med fjær for styrken' => 'Arrows with feathers for the strength',

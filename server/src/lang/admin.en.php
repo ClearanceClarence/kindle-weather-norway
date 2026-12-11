@@ -16,7 +16,9 @@
 
 return [
     'text' => [
-        'Værvarsel: innstillinger' => 'Weather display: settings',
+        'mist: innstillinger' => 'mist: settings',
+        'Oversikt' => 'Overview', 'Språk og enheter' => 'Language and units', 'Skjerm' => 'Display',
+        'Forhåndsvisningen følger valgene dine, også før du lagrer.' => 'The preview follows your choices, also before you save.',
         'Logg ut' => 'Log out',
         'Værskjerm for Kindle, med data fra Meteorologisk institutt.' => 'A weather display for Kindle, with data from MET Norway.',
         'Fem feil passord låser siden i 15 minutter.' => 'Five wrong passwords lock the page for 15 minutes.',
@@ -174,7 +176,6 @@ return [
         'Nytt passord' => 'New password',
         'Gjenta nytt passord' => 'Repeat the new password',
         'Lagre innstillinger' => 'Save settings',
-        'Forhåndsvisningen viser lagrede innstillinger.' => 'The preview shows the saved settings.',
         'Få det på Kindle' => 'Put it on the Kindle',
         'Kindle må være jailbreaket.' => 'The Kindle must be jailbroken.',
         'Slik gjør du det' => 'How to do it',

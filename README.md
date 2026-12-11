@@ -1,20 +1,20 @@
 <p align="center">
-  <img src="docs/social-preview.png" width="860" alt="Kindle Weather Norway: three Kindles showing the weather, bus departures and flights overhead">
+  <img src="docs/social-preview.png" width="860" alt="mist: three Kindles showing the weather, bus departures and flights overhead">
 </p>
 
-<h1 align="center">Kindle Weather Norway</h1>
+<h1 align="center"><img src="docs/logo.svg" width="40" height="40" alt="" align="top"> mist</h1>
 
 <p align="center">
-  <b>Turn an old Kindle into an always-on weather display.</b><br>
+  <b>An old Kindle, turned into an always-on weather display.</b><br>
   Forecast from MET Norway, weather alerts, aurora, bus departures, waste pickup and the aircraft over your house, drawn for e-ink.
 </p>
 
 <p align="center">
-  <img alt="PHP 8.1 or newer" src="https://img.shields.io/badge/PHP-8.1%2B-111111?style=flat-square&labelColor=555555">
-  <img alt="Kindle Paperwhite 4" src="https://img.shields.io/badge/Kindle-Paperwhite%204-111111?style=flat-square&labelColor=555555">
-  <img alt="Data from MET Norway" src="https://img.shields.io/badge/data-MET%20Norway-111111?style=flat-square&labelColor=555555">
-  <img alt="English and Norwegian" src="https://img.shields.io/badge/languages-English%20%C2%B7%20norsk-111111?style=flat-square&labelColor=555555">
-  <img alt="MIT license" src="https://img.shields.io/badge/license-MIT-111111?style=flat-square&labelColor=555555">
+  <img alt="PHP 8.1 or newer" src="https://img.shields.io/badge/PHP-8.1%2B-1f4e6b?style=flat-square&labelColor=557080">
+  <img alt="Kindle Paperwhite 4" src="https://img.shields.io/badge/Kindle-Paperwhite%204-1f4e6b?style=flat-square&labelColor=557080">
+  <img alt="Data from MET Norway" src="https://img.shields.io/badge/data-MET%20Norway-1f4e6b?style=flat-square&labelColor=557080">
+  <img alt="English and Norwegian" src="https://img.shields.io/badge/languages-English%20%C2%B7%20norsk-1f4e6b?style=flat-square&labelColor=557080">
+  <img alt="MIT license" src="https://img.shields.io/badge/license-MIT-1f4e6b?style=flat-square&labelColor=557080">
 </p>
 
 <p align="center">
@@ -45,7 +45,7 @@
 
 ## Overview
 
-**kindle-weather-norway** is a self-hosted weather station for e-ink. A small PHP server draws the forecast from [MET Norway](https://api.met.no/) (the Norwegian Meteorological Institute, the data behind Yr) as a grayscale picture, and a script on a jailbroken Kindle fetches that picture every ten minutes and shows it full screen.
+**mist** is a self-hosted weather station for e-ink (the repository keeps its first name, `kindle-weather-norway`). A small PHP server draws the forecast from [MET Norway](https://api.met.no/) (the Norwegian Meteorological Institute, the data behind Yr) as a grayscale picture, and a script on a jailbroken Kindle fetches that picture every ten minutes and shows it full screen.
 
 - **No app, no account, no API key** for the weather. You host the server; the Kindle talks only to it.
 - **Nothing to edit.** Setup happens in the browser, apart from copying one file to the Kindle.
@@ -114,7 +114,7 @@ The forecast works worldwide. The 90-minute precipitation radar covers the Nordi
 
 ### Run from the browser
 
-- **A password-protected settings page** with a live preview. The Kindle picks up changes by itself.
+- **A password-protected settings page** with a preview that follows your choices before you save. The Kindle picks up changes by itself.
 - **The Kindle's log on the settings page**, so you can see what it is doing without a USB cable.
 - **Six built-in typefaces**, any family from Google Fonts on demand, and five icon sets.
 - **Units, clock and date format of your choice:** °C or °F; m/s, km/h, mph or knots; mm or inches; 24 or 12 hours; any date format.
@@ -150,9 +150,9 @@ The forecast works worldwide. The 90-minute precipitation radar covers the Nordi
 
 More: [bus board](docs/screenshots/en/bus-list.png) · [flights](docs/screenshots/en/flights.png) · [empty sky](docs/screenshots/en/flights-empty.png) · [alert banner](docs/screenshots/en/alert.png) · [low battery](docs/screenshots/en/low-battery.png) · [closing](docs/screenshots/en/closing.png). The same screens in Norwegian are in [docs/screenshots](docs/screenshots).
 
-**The settings page** keeps everything in one place, with the Kindle's status at the top and a preview beside the settings:
+**The settings page** opens on a front page with the Kindle's status and the screens on the wall. Every other tab has a preview beside the settings, which follows your choices before you save:
 
-![The settings page for the weather display: location, tabs, refresh, flights, aurora and light, with a preview of the Kindle screen](docs/screenshots/en/admin.png)
+![The settings page, called mist: the front page with the Kindle's status, the screens on the wall, and the main settings at a glance](docs/screenshots/en/admin.png)
 
 ## Requirements
 
@@ -174,14 +174,14 @@ Follow the guide on the [Kindle Modding Wiki](https://kindlemodding.org/), which
 2. Upload the contents of the `server` folder to a folder on your web host.
 3. Open `admin.php` in a browser **right away**, for example `https://example.com/weather/admin.php`, and choose a password. Whoever opens the page first decides the password, so do not leave a new installation without one.
 4. Under **Location**, search for your address or a place name and pick the right hit. The search uses the open registers of Kartverket, the Norwegian mapping authority, and knows every Norwegian address. Outside Norway, type the coordinates or press "Use my location".
-5. Under **Contact**, enter your email address or website. MET Norway requires everyone who fetches data to identify themselves, and may block those who do not. It is sent to them only.
+5. Under **Contact**, on the same tab, enter your email address or website. MET Norway requires everyone who fetches data to identify themselves, and may block those who do not. It is sent to them only.
 6. Press "Save settings". The preview should now show your forecast.
 
 If the web host is missing something, the top of the page says what needs fixing.
 
 ### 3. Put it on the Kindle
 
-1. Open **Put it on the Kindle** on the settings page and press "Download kindle-weather.sh". Your server's address is already written into the file, and is shown under the button so you can check it.
+1. Open the **Kindle** tab on the settings page and, under "Put it on the Kindle", press "Download kindle-weather.sh". Your server's address is already written into the file, and is shown under the button so you can check it.
 2. Connect the Kindle to a computer with USB and copy the file to the `documents` folder.
 3. Eject the Kindle, turn on Wi-Fi, and tap **once** on "Weather" in the library.
 
@@ -282,22 +282,22 @@ If the display stops responding, hold the power button for about 40 seconds unti
 
 The **settings page** (`admin.php` on the server) is the easiest place to change anything. It is protected by a password and covers:
 
-| Section | What it holds |
+| Tab | What it holds |
 | --- | --- |
-| **Language** | English or Norwegian, the date format, 24- or 12-hour clock, and units |
-| **Location** | Place name and coordinates |
-| **Contact** | The address sent to MET Norway |
-| **Typeface**, **Icons** | Six built-in typefaces, Google Fonts, and five icon sets |
+| **Overview** | The weather now, when the Kindle last checked in, its battery level, both versions, and shortcuts to the main settings |
+| **Language and units** | English or Norwegian, the date format, 24- or 12-hour clock, units, and wind arrows |
+| **Location** | Place name and coordinates, and the contact address sent to MET Norway |
+| **Display** | Six built-in typefaces, Google Fonts, and five icon sets |
 | **Tabs** | Which tabs are shown, which comes first, rotation, and the touch lock |
-| **Refresh** | How often the screen refreshes, quiet hours, and how often it flashes fully |
+| **Refresh** | How often the screen refreshes, quiet hours, how often it flashes fully, and the front light |
 | **Flights** | On or off, range, refresh interval, and whether home and airports are marked |
 | **Bus** | On or off, the stops, look, rotation, and refresh interval |
 | **Waste pickup** | On or off, key, address, when the banner appears, and rotation |
 | **Aurora** | On or off, and the Kp level that triggers the notice |
-| **Light** | Front light level and hours, and a level of its own while charging |
-| **Kindle log** | The Kindle's newest log lines, and whether it sends them |
+| **Kindle** | The file for the Kindle, and the Kindle's newest log lines |
+| **Password** | A new password for the page |
 
-The top of the page shows the version the Kindle runs, the server's version, when the Kindle last checked in, and its battery level.
+The bar at the top says whether the Kindle has checked in lately, with its battery level. That needs the log upload, which is switched on under **Kindle**.
 
 The Kindle asks the server for its settings at every ordinary refresh, so changes show within one interval without touching the Kindle.
 
@@ -305,7 +305,7 @@ The Kindle asks the server for its settings at every ordinary refresh, so change
 
 ### Language, clock, date and units
 
-Choose English or Norwegian under **Language**. The choice applies to the screens on the Kindle and to the settings page, and weather alerts are fetched from MET Norway in the same language. The first time you open the settings page, it follows the browser's language. In `config.php` the setting is `language`, with the value `en` or `no`.
+Choose English or Norwegian under **Language and units**. The choice applies to the screens on the Kindle and to the settings page, and weather alerts are fetched from MET Norway in the same language. The first time you open the settings page, it follows the browser's language. In `config.php` the setting is `language`, with the value `en` or `no`.
 
 - **Date:** pick a ready-made format for the date at the top of the screens, or write your own as a PHP `date()` format, the way WordPress does: `l j. F Y` gives "Monday 30. November 2026". Weekdays and months follow the language.
 - **Clock:** 24 hours, or 12 hours with am/pm, on every screen.
@@ -436,14 +436,14 @@ The location is stored on your own server only. [Privacy](#privacy) shows exactl
 
 Start with the status report: open `/?view=status` on the server. It shows how long a screen takes to draw and how the last contact with MET Norway went, without revealing your location or contact address.
 
-The script on the Kindle keeps a log in `kindle-weather/log.txt`, which you can read over USB. It notes every refresh and every tap with its position. At every refresh the Kindle also sends its newest 200 lines to your own server, and the settings page shows them under **Kindle log**, so the USB cable can stay in the drawer. The switch in the same place turns the upload off.
+The script on the Kindle keeps a log in `kindle-weather/log.txt`, which you can read over USB. It notes every refresh and every tap with its position. At every refresh the Kindle also sends its newest 200 lines to your own server, and the settings page shows them on the **Kindle** tab, so the USB cable can stay in the drawer. The switch in the same place turns the upload off.
 
 | What you see | Likely cause |
 | --- | --- |
 | "No contact with the server" at first start | The screen shows the address it tried. If that is `https://example.com/weather/`, the file came from the zip file: download it from the settings page instead. If the address is right, Wi-Fi is off or the server is down |
 | "No connection" on the screen | A refresh failed. The Kindle shows its stored copy and tries again |
 | "No connection" in the morning | The Kindle can lose Wi-Fi during the night. The script asks it to reconnect, and turns Wi-Fi off and on if that does not help. Look for lines with `wifi:` in the log |
-| Unsure which version is running | The settings page shows the server's version and the version the Kindle runs, and says so when they differ. The log on the Kindle also says `started (version …)` at every start |
+| Unsure which version is running | The front page of the settings page shows the server's version and the version the Kindle runs, and says so when they differ. The log on the Kindle also says `started (version …)` at every start |
 | The screen flashes and returns to the library | The display was stopped by a second tap on "Weather" while it was starting. Tap once and wait, up to half a minute |
 | "Cannot find the file kindle/kindle-weather.sh on the server" | The `kindle` folder is missing on the web host. Upload the whole `server` folder |
 | "Weather" is listed twice in the library | An old file is left in `documents`. Delete the one you do not use |
@@ -493,6 +493,7 @@ server/                     the image server (upload this folder)
   bus.php                   the bus screen, as its own entry point
   waste.php                 the waste pickup screen, as its own entry point
   config.example.php        template for the optional config.php (not in git)
+  assets/                   the settings page's own typefaces, with their licenses
   fonts/                    the typefaces, with their licenses
   icons/                    the icon sets, with their licenses
   map/                      for the flight screen: airports, airlines, and coarse coastlines as a fallback map
@@ -527,7 +528,10 @@ tools/
   build-coast.py            makes the coarse coastline in server/map/
   build-airports.py         makes the airport list in server/map/
   build-airlines.py         makes the airline list in server/map/
-docs/screenshots/           the pictures in this file (en/ holds the English ones)
+docs/
+  logo.svg                  the mist mark
+  social-preview.png        the banner at the top of this file
+  screenshots/              the pictures in this file (en/ holds the English ones)
 ```
 
 </details>
@@ -583,6 +587,20 @@ The texts in the code are Norwegian. The function `t()` in `server/src/i18n.php`
 
 The settings page is written in Norwegian in `admin.php`. For English, its fixed texts are swapped on the way to the browser, following the list in `lang/admin.en.php`. A new language needs a new file beside `en.php`, a line in `LANGUAGES`, and a few adjustments in `i18n.php`.
 
+### Name and colors
+
+The project is called **mist**, after the morning mist over the fjord; the mark is three layers of haze in a circle (`docs/logo.svg`). The settings page uses these colors and typefaces:
+
+| | |
+| --- | --- |
+| **Fjord** `#1f4e6b` | The mark, buttons and the chosen tab |
+| **Haze** `#eef3f6` | Backgrounds |
+| **Breeze** `#9cc3d6` | The light ends in the mark, and hover outlines |
+| **Sea** `#2e86ab` | Focus outlines |
+| **Outfit**, **Manrope** | Headings and numbers; everything else |
+
+The Kindle screens stay black and white, and the script still appears in the Kindle's library as "Weather".
+
 ### Touch areas
 
 The Kindle decides what a tap means from fixed areas of the screen: the corner with the close button, the bottom bar, and the upper half. A finger that moves more than `SWIPE_MIN` pixels up or down counts as a swipe. The numbers are at the top of `server/kindle/kindle-weather.sh` and must match what the server draws (`BAR_TOP` and the icon widths in `src/layout.php`, and `draw_close_button()`). If you move one, change both.
@@ -636,7 +654,7 @@ The Kindle decides what a tap means from fixed areas of the screen: the corner w
 - Airports: [OurAirports](https://ourairports.com/).
 - Airlines: the airline database of [OpenFlights](https://openflights.org/data). The file `server/map/airlines.json` is an extract of it and carries the same license, the Open Database License (ODbL), not MIT like the rest of the project.
 - Aurora: the Kp forecast from the [NOAA Space Weather Prediction Center](https://www.swpc.noaa.gov/).
-- Typefaces: [Inter](https://rsms.me/inter/), [Atkinson Hyperlegible](https://www.brailleinstitute.org/freefont/), [Poppins](https://github.com/itfoundry/Poppins), [Barlow](https://github.com/jpt/barlow), [Spectral](https://github.com/productiontype/Spectral) and [IBM Plex](https://github.com/IBM/plex), all under the SIL Open Font License. The license texts are in `server/fonts/`.
+- Typefaces: [Inter](https://rsms.me/inter/), [Atkinson Hyperlegible](https://www.brailleinstitute.org/freefont/), [Poppins](https://github.com/itfoundry/Poppins), [Barlow](https://github.com/jpt/barlow), [Spectral](https://github.com/productiontype/Spectral) and [IBM Plex](https://github.com/IBM/plex), all under the SIL Open Font License. The license texts are in `server/fonts/`. The settings page itself is set in [Outfit](https://github.com/Outfitio/Outfit-Fonts) and [Manrope](https://github.com/googlefonts/manrope), under the same license, with the texts in `server/assets/`.
 - Icons: [Yr weather icons](https://github.com/metno/weathericons) from NRK and MET Norway (MIT), [Meteocons](https://github.com/basmilius/weather-icons) by Bas Milius (MIT) and [Weather Icons](https://github.com/erikflowers/weather-icons) by Erik Flowers (SIL OFL). The license texts are in each folder under `server/icons/`.
 - Jailbreak and scriptlet support from the community around [Kindle Modding](https://kindlemodding.org/).
 

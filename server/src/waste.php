@@ -223,13 +223,11 @@ function build_waste_notice(array $config, ?int $now = null): ?array
             $icons[] = $file;
         }
     }
-    // "Papir og plast", "Rest, mat og glass".
-    $names = array_values($types);
-    $last = array_pop($names);
+    // A bar between the names, as the names may hold "og" themselves: "Papp og papir | Plastemballasje".
     return [
         'icon'  => 'waste',
         'icons' => $icons,
-        'text'  => $names === [] ? $last : implode(', ', $names) . ' ' . t('og') . ' ' . $last,
+        'text'  => implode(' | ', $types),
         'when'  => $day === $today ? t('hentes i dag') : t('hentes i morgen'),
     ];
 }

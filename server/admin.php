@@ -25,6 +25,7 @@ require __DIR__ . '/src/bootstrap.php';
 const MIN_PASSWORD_LENGTH = 10;
 const MAX_FAILURES = 5;
 const LOCK_SECONDS = 900;
+const ONLINE_SLACK_SECONDS = 300;      // how late a refresh may be before the Kindle counts as away
 
 $config = load_config(__DIR__);
 $store = load_store(__DIR__);
@@ -42,6 +43,32 @@ $_SESSION['csrf'] ??= bin2hex(random_bytes(32));
 function e(mixed $value): string
 {
     return htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8');
+}
+
+/** The mist mark, as an SVG picture $size pixels wide and high. */
+function brand_mark(int $size): string
+{
+    return '<svg xmlns="http://www.w3.org/2000/svg" width="' . $size . '" height="' . $size . '" viewBox="0 0 64 64" aria-hidden="true">'
+        . '<circle cx="32" cy="32" r="30" fill="#1f4e6b"/>'
+        . '<path d="M14 24h30M20 32h30M12 40h26" stroke="#fff" stroke-width="5" stroke-linecap="round"/>'
+        . '<path d="M48 24h2M44 40h8" stroke="#9cc3d6" stroke-width="5" stroke-linecap="round"/></svg>';
+}
+
+/**
+ * The weather right now in a few words, such as "−6° og lettskyet", from the
+ * forecast the screens use. Null before the place is set, or with no forecast.
+ */
+function weather_now(array $config): ?string
+{
+    if ($config['lat'] === null || $config['lon'] === null) {
+        return null;
+    }
+    $forecast = load_forecast($config);
+    $model = $forecast !== null ? build_model($forecast['data'], $forecast['fetched'], $config) : null;
+    if ($model === null) {
+        return null;
+    }
+    return sprintf(t('%s og %s'), $model['temp'], mb_strtolower($model['sym']['label']));
 }
 
 /** Stores a message for the next page view and reloads the page. */
@@ -140,6 +167,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         google_font_remove(__DIR__, substr($action, 12), $store);
         save_store(__DIR__, $store);
         redirect_with('ok', t('Skriften er fjernet.'));
+    } elseif ($action === 'preview' && $loggedIn) {
+        // One screen drawn from the form as it stands, for the picture beside it. Nothing is saved.
+        $invalid = [];
+        $draft = validate_settings($_POST, $invalid, $config['fonts']);
+        session_write_close();
+        if ($invalid !== []) {
+            http_response_code(422);
+            exit;
+        }
+        $draft = apply_config($draft + $config);
+        header('Content-Type: image/png');
+        header('Cache-Control: no-store');
+        echo render_request($draft, ['view' => (string) ($_POST['preview_view'] ?? ''), 'x' => '1', 'batt' => '84']);
+        exit;
     } elseif ($action === 'save' && $loggedIn) {
         $settings = validate_settings($_POST, $errors, $config['fonts']);
         $form = $settings + $config;
@@ -216,167 +257,184 @@ ob_start('translate_admin_page');
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<title>Værvarsel: innstillinger</title>
+<title>mist: innstillinger</title>
+<link rel="icon" href="data:image/svg+xml,<?= rawurlencode(brand_mark(64)) ?>">
 <style>
-  /* The typefaces are the ones bundled for the Kindle screens, so the page asks no other site for anything. */
-  @font-face { font-family: "Barlow Condensed"; src: url("fonts/BarlowCondensed-Bold.ttf"); font-weight: 700; font-display: swap; }
-  @font-face { font-family: "Barlow Condensed"; src: url("fonts/BarlowCondensed-Medium.ttf"); font-weight: 500; font-display: swap; }
-  @font-face { font-family: "Atkinson"; src: url("fonts/AtkinsonHyperlegible-Regular.ttf"); font-weight: 400; font-display: swap; }
-  @font-face { font-family: "Atkinson"; src: url("fonts/AtkinsonHyperlegible-Bold.ttf"); font-weight: 700; font-display: swap; }
+  /* The page's own typefaces are bundled, so it asks no other site for anything. */
+  @font-face { font-family: "Outfit"; src: url("assets/Outfit-Light.woff2") format("woff2"); font-weight: 300; font-display: swap; }
+  @font-face { font-family: "Outfit"; src: url("assets/Outfit-Medium.woff2") format("woff2"); font-weight: 500; font-display: swap; }
+  @font-face { font-family: "Manrope"; src: url("assets/Manrope-Regular.woff2") format("woff2"); font-weight: 400; font-display: swap; }
+  @font-face { font-family: "Manrope"; src: url("assets/Manrope-SemiBold.woff2") format("woff2"); font-weight: 600; font-display: swap; }
+  @font-face { font-family: "Manrope"; src: url("assets/Manrope-Bold.woff2") format("woff2"); font-weight: 700; font-display: swap; }
   @font-face { font-family: "Plex Mono"; src: url("fonts/IBMPlexMono-Medium.ttf"); font-weight: 500; font-display: swap; }
 
   :root {
-    --night: #0f100c; --night-2: #1a1c15; --night-line: #2f3227; --on-night: #ecebdf; --dim: #9a9b8c;
-    --ink: #14150f; --soft: #5d5e52; --line: #d6d4c8; --card: #fbfaf5; --ground: #e9e8df; --field: #ffffff;
-    --signal: #c9f23d; --signal-ink: #1c2203; --ok: #2c6a3a; --bad: #b3261e;
-    --display: "Barlow Condensed", "Arial Narrow", sans-serif; --body: "Atkinson", "Segoe UI", system-ui, sans-serif; --mono: "Plex Mono", ui-monospace, Consolas, monospace;
+    --fjord: #1f4e6b; --fjord-deep: #16303f; --sea: #2e86ab; --breeze: #9cc3d6; --haze: #eef3f6; --foam: #ffffff;
+    --ink: #16303f; --soft: #557080; --line: #d5e1e8; --field: #f6f9fb; --ring: #d5e6ef; --ok: #23694d; --bad: #b3261e;
+    --display: "Outfit", "Segoe UI", system-ui, sans-serif; --body: "Manrope", "Segoe UI", system-ui, sans-serif; --mono: "Plex Mono", ui-monospace, Consolas, monospace;
   }
   * { box-sizing: border-box; }
   [hidden] { display: none !important; }
   html { scroll-padding-top: 24px; }
-  body { margin: 0; background: var(--ground); color: var(--ink); font: 16px/1.5 var(--body); }
-  a { color: inherit; }
-  h1, h2, h3 { font-family: var(--display); font-weight: 700; text-transform: uppercase; letter-spacing: 0.02em; margin: 0; line-height: 1; }
-  .index, .meta { font-family: var(--mono); font-size: 12px; letter-spacing: 0.06em; color: var(--soft); }
-  input:focus-visible, select:focus-visible, button:focus-visible, a:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; box-shadow: 0 0 0 6px var(--signal); }
+  body { margin: 0; background: var(--haze); color: var(--ink); font: 400 15px/1.55 var(--body); }
+  a { color: var(--fjord); }
+  h1, h2, h3 { font-family: var(--display); font-weight: 500; margin: 0; line-height: 1.15; }
+  .meta { font-size: 12px; letter-spacing: 0.03em; color: var(--soft); }
+  input:focus-visible, select:focus-visible, button:focus-visible, a:focus-visible { outline: 3px solid var(--sea); outline-offset: 2px; }
 
   /* Fields and buttons */
-  label { display: flex; flex-direction: column; gap: 6px; font-size: 14px; font-weight: 700; }
+  label { display: flex; flex-direction: column; gap: 7px; font-size: 13px; font-weight: 600; }
   label small { font-weight: 400; color: var(--soft); }
   input[type=text], input[type=search], input[type=password], input[type=number], select {
-    width: 100%; min-height: 46px; padding: 10px 12px; border: 1.5px solid #9d9c8e; border-radius: 6px; font: 400 16px var(--body); background: var(--field); color: var(--ink);
+    width: 100%; min-height: 46px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 12px; font: 400 15px var(--body); background: var(--field); color: var(--ink);
   }
   input[type=number] { font-family: var(--mono); }
-  input:hover, select:hover { border-color: var(--ink); }
+  input:hover, select:hover { border-color: var(--breeze); }
   button, .button {
-    min-height: 46px; padding: 10px 20px; border: 1.5px solid var(--ink); border-radius: 6px; background: transparent; color: var(--ink);
-    font: 700 17px var(--display); text-transform: uppercase; letter-spacing: 0.06em; cursor: pointer; text-decoration: none;
-    display: inline-flex; align-items: center; justify-content: center; gap: 8px; transition: background-color .12s, color .12s, transform .08s;
+    min-height: 44px; padding: 10px 22px; border: 1px solid var(--line); border-radius: 999px; background: var(--foam); color: var(--ink);
+    font: 600 14px var(--body); cursor: pointer; text-decoration: none;
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px; transition: background-color .12s, color .12s, border-color .12s;
   }
-  button:hover, .button:hover { background: var(--ink); color: var(--card); }
-  button:active, .button:active { transform: translateY(1px); }
-  button.primary { background: var(--signal); border-color: var(--ink); color: var(--signal-ink); }
-  button.primary:hover { background: var(--ink); color: var(--signal); }
-  button.link { min-height: 0; padding: 0; border: 0; background: none; font: 400 13px var(--body); text-transform: none; letter-spacing: 0; color: var(--soft); text-decoration: underline; }
-  button.link:hover { background: none; color: var(--bad); }
+  button:hover, .button:hover { border-color: var(--fjord); color: var(--fjord); }
+  button.primary { background: var(--fjord); border-color: var(--fjord); color: var(--foam); }
+  button.primary:hover { background: var(--fjord-deep); border-color: var(--fjord-deep); color: var(--foam); }
+  button.link { min-height: 0; padding: 0; border: 0; background: none; font: 400 13px var(--body); color: var(--soft); text-decoration: underline; }
+  button.link:hover { color: var(--bad); }
   .actions { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
-  .hint { margin: 0; color: var(--soft); font-size: 14px; max-width: 64ch; }
+  .hint { margin: 0; color: var(--soft); font-size: 14px; max-width: 70ch; }
   .row { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 16px; }
 
   /* Switches for the yes/no settings */
   input[type=checkbox] {
-    appearance: none; flex: none; width: 46px; height: 26px; margin: 0; border-radius: 4px; background: #b4b3a5; position: relative; cursor: pointer; transition: background-color .12s;
+    appearance: none; flex: none; width: 40px; height: 24px; margin: 0; border-radius: 12px; background: #b9c8d1; position: relative; cursor: pointer; transition: background-color .12s;
   }
-  input[type=checkbox]::after { content: ""; position: absolute; left: 3px; top: 3px; width: 20px; height: 20px; border-radius: 2px; background: #fff; transition: transform .12s; }
-  input[type=checkbox]:checked { background: var(--ink); }
-  input[type=checkbox]:checked::after { transform: translateX(20px); background: var(--signal); }
-  input[type=radio] { flex: none; width: 20px; height: 20px; margin: 0; accent-color: var(--ink); }
-  label.check, .checks label { flex-direction: row; align-items: center; gap: 12px; min-height: 46px; font-weight: 400; font-size: 15px; cursor: pointer; }
+  input[type=checkbox]::after { content: ""; position: absolute; left: 3px; top: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: transform .12s; }
+  input[type=checkbox]:checked { background: var(--fjord); }
+  input[type=checkbox]:checked::after { transform: translateX(16px); }
+  input[type=radio] { flex: none; width: 18px; height: 18px; margin: 0; accent-color: var(--fjord); }
+  label.check, .checks label { flex-direction: row; align-items: center; gap: 12px; min-height: 46px; font-weight: 400; font-size: 14px; cursor: pointer; }
   label.check { align-self: end; }
   section > label.check { align-self: flex-start; }
-  .checks { display: flex; flex-wrap: wrap; gap: 4px 26px; }
+  .checks { display: flex; flex-wrap: wrap; gap: 8px; }
+  .checks label { padding: 0 16px 0 12px; border-radius: 12px; background: var(--field); font-weight: 600; }
 
-  /* Choices with a sample picture (typefaces, icon sets, language) */
+  /* Choices, some with a sample picture (typefaces, icon sets) */
   #date-choices { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   #date-choices .choice small { margin-left: auto; white-space: nowrap; }
   .row.units { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-  .example { display: block; padding: 12px 14px; border: 1.5px dashed var(--line); border-radius: 6px; font-weight: 600; min-height: 1.5em; }
-  .choice small code, .hint code { font: 500 .92em var(--mono, ui-monospace, monospace); }
-  .choice { display: flex; flex-direction: row; align-items: center; gap: 14px; padding: 12px 14px; border: 1.5px solid var(--line); border-radius: 6px; cursor: pointer; background: var(--field); transition: border-color .12s; }
-  .choice:hover { border-color: var(--soft); }
-  .choice:has(input:checked) { border-color: var(--ink); box-shadow: inset 5px 0 0 var(--signal), inset 0 0 0 1.5px var(--ink); }
-  .choice img { height: 56px; max-width: 100%; margin-left: auto; }
-  h3 { margin: 14px 0 -4px; font-size: 20px; }
+  .example { display: block; padding: 11px 14px; border: 1px dashed var(--breeze); border-radius: 12px; font-weight: 600; min-height: 46px; }
+  .choice small code, .hint code { font: 500 .92em var(--mono); }
+  .choice { display: flex; flex-direction: row; align-items: center; gap: 12px; padding: 12px 16px; border: 1.5px solid var(--line); border-radius: 14px; cursor: pointer; background: var(--field); font-weight: 400; font-size: 14px; transition: border-color .12s, box-shadow .12s; }
+  .choice:hover { border-color: var(--breeze); }
+  .choice:has(input:checked) { border-color: var(--fjord); background: var(--foam); box-shadow: 0 0 0 3px var(--ring); font-weight: 600; }
+  .picks { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; }
+  .picks .choice { flex-wrap: wrap; align-content: flex-start; }
+  .picks .choice img { order: -1; flex: 0 0 100%; width: 100%; height: auto; border-radius: 8px; background: #fff; }
+  h3 { margin: 14px 0 -6px; font-size: 18px; }
 
   /* Messages */
-  .message { padding: 13px 18px; border-radius: 6px; margin: 0 0 18px; font-weight: 700; background: var(--card); border: 1.5px solid var(--ok); border-left-width: 8px; color: var(--ok); }
-  .message.error { border-color: var(--bad); color: var(--bad); }
+  .message { padding: 13px 18px; border-radius: 14px; margin: 0 0 18px; font-weight: 600; background: #e3f1ea; color: var(--ok); }
+  .message.error { background: #fbe9e7; color: var(--bad); }
   .message ul { margin: 0; padding-left: 20px; }
 
-  /* Logged in: a dark rail with the sections, the chosen section, and the Kindle beside it */
-  .app { min-height: 100vh; display: grid; grid-template-columns: 236px minmax(0, 1fr) 356px; }
-  .rail { background: var(--night); color: var(--on-night); padding: 26px 16px 20px; display: flex; flex-direction: column; gap: 22px; position: sticky; top: 0; height: 100vh; overflow-y: auto; }
-  .brand { padding: 0 10px; }
-  .brand h1 { font-size: 34px; color: var(--on-night); }
-  .brand h1::after { content: ""; display: block; width: 44px; height: 6px; margin-top: 10px; background: var(--signal); }
-  .tabs { display: flex; flex-direction: column; gap: 2px; }
-  .tabs a { display: flex; align-items: baseline; gap: 12px; padding: 8px 10px; border-radius: 4px; text-decoration: none; font: 500 19px var(--display); letter-spacing: 0.03em; text-transform: uppercase; color: var(--on-night); }
-  .tabs a .index { color: var(--dim); }
-  .tabs a:hover { background: var(--night-2); }
-  .tabs a.on { background: var(--signal); color: var(--signal-ink); font-weight: 700; }
-  .tabs a.on .index { color: var(--signal-ink); }
-  .rail-foot { margin-top: auto; display: flex; flex-direction: column; gap: 10px; padding: 0 10px; }
-  .rail-foot button { width: 100%; border-color: var(--night-line); color: var(--on-night); min-height: 42px; }
-  .rail-foot button:hover { background: var(--on-night); color: var(--night); }
-  .rail-foot .meta { color: var(--dim); }
+  /* The brand */
+  .brand { display: flex; align-items: center; gap: 10px; font: 300 30px/1 var(--display); color: var(--ink); text-decoration: none; }
+  .brand svg { display: block; }
 
-  .stage { min-width: 0; padding: 26px 30px 40px; }
-  .status { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; margin-bottom: 22px; }
-  .status div { background: var(--card); padding: 12px 16px 14px; display: flex; flex-direction: column; gap: 4px; }
-  .status b { font: 700 28px/1 var(--display); letter-spacing: 0.02em; }
-  .status .warn { background: var(--ink); color: var(--signal); }
-  .status .warn .meta { color: var(--signal); }
+  /* Logged in: the bar with the sections, the chosen section, and the Kindle beside it */
+  .bar { background: var(--foam); display: flex; align-items: center; gap: 16px; padding: 14px 36px; }
+  .bar form { margin: 0; }
+  .pill { margin-left: auto; background: var(--haze); border-radius: 999px; padding: 7px 14px; font-size: 13px; white-space: nowrap; }
+  .pill::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #8fa3ae; margin-right: 8px; }
+  .pill.online::before { background: #3fa37a; }
+  .bar button { white-space: nowrap; min-height: 34px; padding: 4px 14px; font-weight: 400; font-size: 13px; color: var(--soft); border-color: transparent; }
+  .tabs { background: var(--foam); border-bottom: 1px solid var(--line); display: flex; gap: 2px; padding: 0 28px; overflow-x: auto; position: sticky; top: 0; z-index: 5; }
+  .tabs a { padding: 13px 12px; font-size: 14px; color: var(--soft); text-decoration: none; white-space: nowrap; }
+  .tabs a:hover { color: var(--ink); }
+  .tabs a.on { color: var(--fjord); font-weight: 600; box-shadow: inset 0 -3px 0 var(--fjord); }
+
+  .app { display: grid; grid-template-columns: minmax(0, 1fr) 330px; gap: 22px; align-items: start; max-width: 1560px; margin: 0 auto; padding: 26px 36px 48px; }
+  .app.wide { grid-template-columns: minmax(0, 1fr); }
+  .app.wide .preview { display: none; }
+  .stage { min-width: 0; }
   .settings { display: flex; flex-direction: column; gap: 18px; }
-  section { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 26px 28px 30px; display: flex; flex-direction: column; gap: 16px; animation: rise .25s both; }
+  section { background: var(--foam); border-radius: 22px; padding: 26px 28px 28px; display: flex; flex-direction: column; gap: 16px; animation: rise .25s both; }
   @keyframes rise { from { opacity: 0; transform: translateY(6px); } }
-  .section-head { display: flex; align-items: baseline; gap: 14px; padding-bottom: 14px; border-bottom: 3px solid var(--ink); }
-  .section-head h2 { font-size: 40px; }
+  .section-head h2 { font-size: 24px; }
   section ol { margin: 0; padding-left: 22px; }
   section li { margin: 5px 0; }
-  .results { display: flex; flex-direction: column; gap: 6px; }
+  .results { display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
   .results:empty { display: none; }
-  .results button { justify-content: flex-start; text-align: left; font: 400 15px var(--body); text-transform: none; letter-spacing: 0; border-color: var(--line); background: var(--field); }
-  .results small { color: inherit; opacity: .7; margin-left: 8px; }
-  .log { margin: 0; max-height: 460px; overflow: auto; padding: 14px 16px; border-radius: 6px; background: var(--night); color: var(--on-night); font: 500 12.5px/1.6 var(--mono); }
-  .savebar { position: sticky; bottom: 16px; z-index: 4; align-self: flex-end; display: flex; align-items: center; gap: 18px; padding: 8px; background: var(--night); border-radius: 8px; box-shadow: 0 10px 28px rgba(15, 16, 12, .28); }
-  .savebar .state { margin-left: 12px; font-family: var(--mono); font-size: 13px; color: var(--signal); }
-  .savebar button.primary { border-color: var(--signal); }
-  .savebar button.primary:hover { background: var(--on-night); color: var(--night); border-color: var(--on-night); }
+  .results button { justify-content: flex-start; text-align: left; font: 400 14px var(--body); border: 0; border-radius: 0; border-top: 1px solid var(--line); background: var(--foam); }
+  .results button:first-child { border-top: 0; }
+  .results button:hover { background: var(--haze); }
+  .results small { color: var(--soft); margin-left: 8px; }
+  .log { margin: 0; max-height: 460px; overflow: auto; padding: 16px 18px; border-radius: 14px; background: var(--fjord-deep); color: #dbe7ee; font: 500 12.5px/1.6 var(--mono); }
+  .savebar { position: sticky; bottom: 16px; z-index: 4; align-self: flex-end; display: flex; align-items: center; gap: 16px; padding: 8px 8px 8px 20px; background: var(--foam); border-radius: 999px; box-shadow: 0 12px 30px -10px rgba(22, 48, 63, .35); }
+  .savebar .state { font-size: 13px; color: var(--soft); }
 
-  .preview { background: var(--night-2); color: var(--on-night); padding: 26px 26px 30px; display: flex; flex-direction: column; gap: 16px; position: sticky; top: 0; height: 100vh; overflow-y: auto; }
-  .preview h2 { font-size: 22px; color: var(--on-night); }
-  .preview .hint { color: var(--dim); }
-  .device { background: #050505; border-radius: 18px; padding: 14px 14px 40px; position: relative; box-shadow: 0 0 0 1px var(--night-line), 0 18px 40px rgba(0, 0, 0, .45); }
-  .device::after { content: "kindle"; position: absolute; left: 0; right: 0; bottom: 12px; text-align: center; font: 500 11px var(--mono); letter-spacing: .24em; color: #6c6d60; }
-  .device img { display: block; width: 100%; border-radius: 2px; background: #fff; }
-  .preview nav { display: flex; flex-wrap: wrap; gap: 6px; }
-  .preview nav button { min-height: 34px; padding: 4px 12px; font-size: 15px; border-color: var(--night-line); color: var(--on-night); }
-  .preview nav button:hover { background: var(--signal); color: var(--signal-ink); border-color: var(--signal); }
+  /* The front page: how things stand, and what is on the wall */
+  #overview { padding: 0; background: none; gap: 18px; }
+  .hero { display: flex; gap: 26px; align-items: flex-end; padding: 34px 40px 0; border-radius: 22px; background: linear-gradient(180deg, #dce8ef, var(--foam) 130%); overflow: hidden; }
+  .hero-text { flex: 1; align-self: center; padding-bottom: 34px; min-width: 0; }
+  .hero h2 { font: 300 44px/1.1 var(--display); }
+  .hero .lead { margin: 6px 0 22px; color: var(--soft); }
+  .hero .device { width: 210px; flex: none; margin-bottom: -40px; }
+  .hero .device + .device { width: 170px; }
+  .status { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+  .status div { background: rgba(255, 255, 255, .8); border-radius: 16px; padding: 14px 18px; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+  .status b { font: 500 26px/1.1 var(--display); overflow-wrap: anywhere; }
+  .status .warn b { color: var(--bad); }
+  .setup { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+  .setup a { background: var(--foam); border-radius: 18px; padding: 18px 20px; text-decoration: none; color: var(--ink); display: flex; flex-direction: column; gap: 4px; transition: box-shadow .12s; }
+  .setup a:hover { box-shadow: 0 0 0 3px var(--ring); }
+  .setup b { font: 500 18px/1.2 var(--display); overflow-wrap: anywhere; }
+
+  .preview { background: var(--foam); border-radius: 22px; padding: 22px 26px 24px; display: flex; flex-direction: column; gap: 14px; position: sticky; top: 64px; }
+  .preview h2 { font: 600 12px/1 var(--body); letter-spacing: .14em; text-transform: uppercase; color: var(--soft); }
+  .preview .hint { font-size: 13px; }
+  .device { background: #1b1b1d; border-radius: 16px; padding: 14px 14px 36px; position: relative; box-shadow: 0 18px 40px -18px rgba(0, 0, 0, .5); }
+  .device::after { content: "kindle"; position: absolute; left: 0; right: 0; bottom: 11px; text-align: center; font: 600 12px/1 Arial, sans-serif; color: #777; }
+  .device img { display: block; width: 100%; border-radius: 2px; background: #fff; transition: opacity .15s; }
+  .device.busy img { opacity: .55; }
+  .preview nav { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
+  .preview nav button { min-height: 30px; padding: 3px 12px; font-size: 12px; font-weight: 400; border-color: transparent; background: var(--haze); color: var(--soft); }
+  .preview nav button.on { background: var(--fjord); color: var(--foam); }
 
   /* Logged out */
-  .gate { min-height: 100vh; background: var(--night); color: var(--on-night); display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 520px) minmax(0, 1fr); align-items: center; padding: 40px 24px; position: relative; overflow: hidden; }
-  .gate::before { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(90deg, transparent 0 119px, var(--night-line) 119px 120px), repeating-linear-gradient(0deg, transparent 0 119px, var(--night-line) 119px 120px); opacity: .5; }
-  .gate .device { position: absolute; right: -60px; bottom: -120px; width: 380px; transform: rotate(-8deg); opacity: .9; animation: settle .6s cubic-bezier(.2, .8, .2, 1) both; }
-  @keyframes settle { from { opacity: 0; transform: rotate(-14deg) translateY(40px); } }
-  .entry { grid-column: 2; position: relative; background: var(--card); color: var(--ink); border-radius: 10px; padding: 40px 40px 34px; box-shadow: 0 30px 80px rgba(0, 0, 0, .5); animation: rise .35s both; }
-  .entry::before { content: ""; position: absolute; left: 0; top: 0; width: 100%; height: 8px; border-radius: 10px 10px 0 0; background: var(--signal); }
-  .entry form { display: flex; flex-direction: column; gap: 18px; }
-  .entry h1 { font-size: 22px; letter-spacing: 0.12em; color: var(--soft); }
-  .entry h2 { font-size: 56px; }
-  .entry .tagline { margin: -8px 0 0; color: var(--soft); font-size: 15px; }
+  .gate { min-height: 100vh; display: grid; place-items: center; padding: 40px 20px; background: linear-gradient(180deg, #dce8ef, var(--haze) 60%); position: relative; }
+  .entry { width: 100%; max-width: 400px; background: var(--foam); border-radius: 26px; padding: 40px 36px 32px; box-shadow: 0 30px 60px -30px rgba(31, 78, 107, .35); animation: rise .35s both; }
+  .entry form { display: flex; flex-direction: column; gap: 16px; }
+  .entry .brand { flex-direction: column; font-size: 44px; gap: 8px; }
+  .entry h2 { font-size: 20px; text-align: center; }
+  .entry .tagline { margin: -8px 0 6px; color: var(--soft); font-size: 14px; text-align: center; }
+  .entry .hint { font-size: 13px; text-align: center; }
   .reveal { position: relative; display: block; }
-  .reveal input { padding-right: 84px; }
-  .reveal button { position: absolute; right: 6px; top: 6px; min-height: 34px; padding: 2px 12px; font-size: 14px; border-color: var(--line); }
-  .entry button.primary { min-height: 54px; font-size: 20px; }
-  .gate > .meta { position: absolute; left: 24px; bottom: 20px; color: var(--dim); }
+  .reveal input { padding-right: 76px; }
+  .reveal button { position: absolute; right: 6px; top: 6px; min-height: 34px; padding: 2px 12px; font-size: 13px; border-color: transparent; background: none; color: var(--fjord); }
+  .entry button.primary { min-height: 48px; }
+  .gate > .meta { position: absolute; left: 24px; bottom: 20px; }
 
-  @media (max-width: 1240px) {
-    .app { grid-template-columns: 220px minmax(0, 1fr); }
-    .preview { grid-column: 2; position: static; height: auto; flex-direction: row; flex-wrap: wrap; align-items: flex-start; }
-    .preview .device { width: 260px; }
-  }
-  @media (max-width: 800px) {
+  @media (max-width: 1100px) {
     .app { grid-template-columns: minmax(0, 1fr); }
-    .rail { position: static; height: auto; padding: 16px; gap: 12px; }
-    .tabs { flex-direction: row; overflow-x: auto; padding-bottom: 6px; }
-    .tabs a { white-space: nowrap; }
-    .rail-foot { flex-direction: row; align-items: center; margin-top: 0; }
-    .rail-foot button { width: auto; }
-    .stage { padding: 16px; }
-    .status { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .preview { grid-column: 1; }
-    .section-head h2 { font-size: 32px; }
-    .gate .device { display: none; }
+    .preview { position: static; flex-direction: row; flex-wrap: wrap; align-items: flex-start; }
+    .preview .device { width: 240px; }
+    .hero .device + .device { display: none; }
+  }
+  @media (max-width: 720px) {
+    .bar { padding: 12px 16px; }
+    .tabs { padding: 0 8px; }
+    .app { padding: 16px 16px 40px; }
+    section { padding: 20px; }
+    .hero { flex-direction: column; align-items: center; padding: 24px 20px 0; text-align: center; }
+    .hero-text { padding-bottom: 0; align-self: stretch; }
+    .hero h2 { font-size: 30px; }
+    .hero .device { margin-bottom: -60px; }
+    .status { grid-template-columns: repeat(2, minmax(0, 1fr)); text-align: left; }
+    .status b { font-size: 20px; }
+    .pill { overflow: hidden; text-overflow: ellipsis; }
+    .setup { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .row.units, #date-choices { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .entry { padding: 30px 24px 26px; }
   }
   @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
@@ -407,11 +465,10 @@ $messages = function () use ($flash, $errors, $problems): void {
 <?php if (!$loggedIn): ?>
 
 <div class="gate">
-  <div class="device"><img src="index.php?view=<?= e($config['default_view']) ?>&amp;batt=84&amp;t=<?= time() ?>" alt="Slik ser skjermen ut nå"></div>
   <main class="entry">
     <form method="post">
       <input type="hidden" name="csrf" value="<?= $csrf ?>">
-      <h1>Værvarsel</h1>
+      <h1 class="brand"><?= brand_mark(56) ?>mist</h1>
       <?php if ($needsPassword): ?>
       <h2>Velg et passord</h2>
       <p class="hint"><?= e(sprintf(t('Dette er første gang siden åpnes. Passordet beskytter innstillingene, og må ha minst %d tegn.'), MIN_PASSWORD_LENGTH)) ?></p>
@@ -420,7 +477,6 @@ $messages = function () use ($flash, $errors, $problems): void {
       <label>Gjenta passordet <input type="password" name="password_repeat" autocomplete="new-password" required minlength="<?= MIN_PASSWORD_LENGTH ?>"></label>
       <button class="primary" name="action" value="create_password">Lagre passord</button>
       <?php else: ?>
-      <h2>Logg inn</h2>
       <p class="tagline">Værskjerm for Kindle, med data fra Meteorologisk institutt.</p>
       <?php $messages(); ?>
       <label>Passord <span class="reveal"><input type="password" name="password" autocomplete="current-password" required autofocus><button type="button" data-reveal>Vis</button></span></label>
@@ -452,39 +508,37 @@ $outdated = $onKindle !== '' && $offered !== '' && $onKindle !== $offered;
 // What the Kindle last told us: when its log arrived, and the battery level in it.
 $lastLog = $config['log_upload'] ? kindle_log($config) : null;
 $battery = $lastLog !== null && preg_match_all('/battery (\d{1,3})%/', $lastLog['text'], $levels) > 0 ? end($levels[1]) . ' %' : '–';
+// The Kindle counts as online while its log is no older than two refreshes and a little slack.
+$online = $lastLog !== null && time() - $lastLog['received'] <= 2 * $config['interval'] * 60 + ONLINE_SLACK_SECONDS;
+$weather = weather_now($config);
+$tabNames = implode(', ', array_map('t', array_intersect_key(TAB_LABELS, array_flip($config['tabs']))));
+$onOff = fn(bool $on): string => $on ? t('På') : t('Av');
 ?>
+<header class="bar">
+  <a class="brand" href="#overview"><?= brand_mark(30) ?>mist</a>
+  <?php if ($lastLog !== null): ?>
+  <span class="pill <?= $online ? 'online' : '' ?>"><?= e(($online ? t('Kindle på nett') : t('Kindle ikke hørt fra')) . ($battery !== '–' ? ' · ' . $battery : '')) ?></span>
+  <?php else: ?>
+  <span class="pill" hidden></span>
+  <?php endif; ?>
+  <form method="post"<?= $lastLog === null ? ' style="margin-left: auto"' : '' ?>><input type="hidden" name="csrf" value="<?= $csrf ?>"><button name="action" value="logout">Logg ut</button></form>
+</header>
+<nav class="tabs" aria-label="Innhold">
+  <a href="#overview" data-panels="overview">Oversikt</a>
+  <a href="#language" data-panels="language">Språk og enheter</a>
+  <a href="#place" data-panels="place contact">Sted</a>
+  <a href="#font" data-panels="font icons">Skjerm</a>
+  <a href="#tabs" data-panels="tabs">Faner</a>
+  <a href="#refresh" data-panels="refresh light">Oppdatering</a>
+  <a href="#flights" data-panels="flights">Fly</a>
+  <a href="#bus" data-panels="bus">Buss</a>
+  <a href="#waste" data-panels="waste">Renovasjon</a>
+  <a href="#aurora" data-panels="aurora">Nordlys</a>
+  <a href="#device" data-panels="device log">Kindle</a>
+  <a href="#password" data-panels="password">Passord</a>
+</nav>
 <div class="app">
-  <aside class="rail">
-    <div class="brand"><h1>Værvarsel</h1></div>
-    <nav class="tabs" aria-label="Innhold">
-      <a href="#language" data-panel="language"><span class="index">01</span>Språk</a>
-      <a href="#place" data-panel="place"><span class="index">02</span>Sted</a>
-      <a href="#contact" data-panel="contact"><span class="index">03</span>Kontakt</a>
-      <a href="#font" data-panel="font"><span class="index">04</span>Skrift</a>
-      <a href="#icons" data-panel="icons"><span class="index">05</span>Ikoner</a>
-      <a href="#tabs" data-panel="tabs"><span class="index">06</span>Faner</a>
-      <a href="#refresh" data-panel="refresh"><span class="index">07</span>Oppdatering</a>
-      <a href="#flights" data-panel="flights"><span class="index">08</span>Fly</a>
-      <a href="#bus" data-panel="bus"><span class="index">09</span>Buss</a>
-      <a href="#waste" data-panel="waste"><span class="index">10</span>Renovasjon</a>
-      <a href="#aurora" data-panel="aurora"><span class="index">11</span>Nordlys</a>
-      <a href="#light" data-panel="light"><span class="index">12</span>Lys</a>
-      <a href="#password" data-panel="password"><span class="index">13</span>Bytt passord</a>
-      <a href="#log" data-panel="log"><span class="index">14</span>Kindle-logg</a>
-      <a href="#device" data-panel="device"><span class="index">15</span>Få det på Kindle</a>
-    </nav>
-    <div class="rail-foot">
-      <form method="post"><input type="hidden" name="csrf" value="<?= $csrf ?>"><button name="action" value="logout">Logg ut</button></form>
-    </div>
-  </aside>
-
   <main class="stage">
-  <div class="status">
-    <div class="<?= $outdated ? 'warn' : '' ?>"><span class="meta">Kindle-versjon</span><b><?= e($onKindle !== '' ? $onKindle : t('ukjent')) ?></b></div>
-    <div><span class="meta">Server-versjon</span><b><?= e(APP_VERSION) ?></b></div>
-    <div><span class="meta">Sist hørt fra Kindle</span><b><?= e($lastLog !== null ? date('H:i', $lastLog['received']) : '–') ?></b></div>
-    <div><span class="meta">Batteri</span><b><?= e($battery) ?></b></div>
-  </div>
   <?php if ($outdated): ?>
   <div class="message error" role="status"><?= e(t('Kindle kjører ikke samme versjon som filen her. Last ned filen på nytt, kopier den til Kindle, og start skjermen på nytt.')) ?></div>
   <?php endif; ?>
@@ -494,8 +548,36 @@ $battery = $lastLog !== null && preg_match_all('/battery (\d{1,3})%/', $lastLog[
     <!-- First button in the form, so pressing Enter in a field saves. -->
     <button name="action" value="save" hidden></button>
 
+    <section id="overview">
+      <div class="hero">
+        <div class="hero-text">
+          <h2><?= e($config['place'] !== '' ? $config['place'] : 'mist') ?><?= $weather !== null ? e(', ' . $weather) : '' ?></h2>
+          <p class="lead"><?= e($online
+              ? sprintf(t('Sist hørt fra Kindle kl. %s. Neste oppdatering ventes kl. %s.'), date('H:i', $lastLog['received']), date('H:i', $lastLog['received'] + $config['interval'] * 60))
+              : ($lastLog !== null ? sprintf(t('Sist hørt fra Kindle %s.'), date('Y-m-d H:i', $lastLog['received'])) : t('Slå på «Send loggen fra Kindle hit» under «Kindle» for å se når Kindle sist var innom.'))) ?></p>
+          <div class="status">
+            <div><span class="meta">Sist hørt fra Kindle</span><b><?= e($lastLog !== null ? date('H:i', $lastLog['received']) : '–') ?></b></div>
+            <div><span class="meta">Batteri</span><b><?= e($battery) ?></b></div>
+            <div class="<?= $outdated ? 'warn' : '' ?>"><span class="meta">Kindle-versjon</span><b><?= e($onKindle !== '' ? $onKindle : t('ukjent')) ?></b></div>
+            <div><span class="meta">Server-versjon</span><b><?= e(APP_VERSION) ?></b></div>
+          </div>
+        </div>
+        <?php foreach (array_slice($config['tabs'], 0, 2) as $view): ?>
+        <div class="device"><img src="index.php?view=<?= e($view) ?>&amp;x=1&amp;batt=84&amp;t=<?= time() ?>" alt="Slik ser skjermen ut nå" loading="lazy"></div>
+        <?php endforeach; ?>
+      </div>
+      <div class="setup">
+        <a href="#place"><span class="meta">Sted</span><b><?= e($config['place'] !== '' ? $config['place'] : '–') ?></b></a>
+        <a href="#tabs"><span class="meta">Faner</span><b><?= e($tabNames) ?></b></a>
+        <a href="#refresh"><span class="meta">Oppdatering</span><b><?= e(sprintf(t('Hvert %d. minutt'), $config['interval'])) ?></b></a>
+        <a href="#bus"><span class="meta">Buss</span><b><?= e($onOff(bus_enabled($config))) ?></b></a>
+        <a href="#waste"><span class="meta">Renovasjon</span><b><?= e($onOff(waste_enabled($config))) ?></b></a>
+        <a href="#flights"><span class="meta">Fly</span><b><?= e($onOff((bool) $config['flights'])) ?></b></a>
+      </div>
+    </section>
+
     <section id="language">
-      <header class="section-head"><span class="index">01</span><h2>Språk</h2></header>
+      <header class="section-head"><h2>Språk</h2></header>
       <p class="hint">Språket på Kindle-skjermene og på denne siden.</p>
       <div class="row">
         <?php foreach (LANGUAGES as $key => $label): ?>
@@ -542,7 +624,7 @@ $battery = $lastLog !== null && preg_match_all('/battery (\d{1,3})%/', $lastLog[
     </section>
 
     <section id="place">
-      <header class="section-head"><span class="index">02</span><h2>Sted</h2></header>
+      <header class="section-head"><h2>Sted</h2></header>
       <p class="hint">Navnet vises øverst på skjermen. Koordinatene bestemmer hvor varselet gjelder for.</p>
       <div class="actions">
         <input type="search" id="place-query" placeholder="Søk etter adresse eller sted, for eksempel Storgata 1 Skien" autocomplete="off" style="flex: 1 1 260px; width: auto" aria-label="Søk etter adresse eller sted">
@@ -565,14 +647,15 @@ $battery = $lastLog !== null && preg_match_all('/battery (\d{1,3})%/', $lastLog[
     </section>
 
     <section id="contact">
-      <header class="section-head"><span class="index">03</span><h2>Kontakt</h2></header>
+      <header class="section-head"><h2>Kontakt</h2></header>
       <p class="hint">Meteorologisk institutt krever at alle som henter data oppgir e-post eller nettsted. Den sendes bare til dem.</p>
       <label>E-post eller nettsted <input type="text" name="contact" maxlength="100" required value="<?= e($form['contact']) ?>"></label>
     </section>
 
     <section id="font">
-      <header class="section-head"><span class="index">04</span><h2>Skrift</h2></header>
+      <header class="section-head"><h2>Skrift</h2></header>
       <p class="hint">Velg skrifttypen på skjermen.</p>
+      <div class="picks">
       <?php foreach ($config['fonts'] as $key => $font): ?>
       <label class="choice">
         <input type="radio" name="font" value="<?= e($key) ?>" <?= $form['font'] === $key ? 'checked' : '' ?>>
@@ -580,6 +663,7 @@ $battery = $lastLog !== null && preg_match_all('/battery (\d{1,3})%/', $lastLog[
         <img src="index.php?view=fonts&amp;set=<?= e($key) ?>&amp;lang=<?= language() ?>" alt="" loading="lazy">
       </label>
       <?php endforeach; ?>
+      </div>
 
       <h3>Legg til fra Google Fonts</h3>
       <p class="hint">Skriv navnet på en skrift fra <a href="https://fonts.google.com/" target="_blank" rel="noopener">fonts.google.com</a>. Den lastes ned til tjeneren én gang. Kindle har aldri kontakt med Google.</p>
@@ -591,8 +675,9 @@ $battery = $lastLog !== null && preg_match_all('/battery (\d{1,3})%/', $lastLog[
     </section>
 
     <section id="icons">
-      <header class="section-head"><span class="index">05</span><h2>Ikoner</h2></header>
+      <header class="section-head"><h2>Ikoner</h2></header>
       <p class="hint">Velg stilen på værsymbolene.</p>
+      <div class="picks">
       <?php foreach (ICON_SETS as $key => $label): ?>
       <label class="choice">
         <input type="radio" name="icon_set" value="<?= e($key) ?>" <?= $form['icon_set'] === $key ? 'checked' : '' ?>>
@@ -600,10 +685,11 @@ $battery = $lastLog !== null && preg_match_all('/battery (\d{1,3})%/', $lastLog[
         <img src="index.php?view=icons&amp;set=<?= e($key) ?>" alt="" loading="lazy">
       </label>
       <?php endforeach; ?>
+      </div>
     </section>
 
     <section id="tabs">
-      <header class="section-head"><span class="index">06</span><h2>Faner</h2></header>
+      <header class="section-head"><h2>Faner</h2></header>
       <p class="hint">Fanene nederst på skjermen, og hvilken som vises først. Skjermen kan også gå gjennom fanene av seg selv, én for hver oppdatering.</p>
       <div class="checks">
         <?php foreach (TAB_LABELS as $key => $label): ?>
@@ -632,7 +718,7 @@ $battery = $lastLog !== null && preg_match_all('/battery (\d{1,3})%/', $lastLog[
     </section>
 
     <section id="refresh">
-      <header class="section-head"><span class="index">07</span><h2>Oppdatering</h2></header>
+      <header class="section-head"><h2>Oppdatering</h2></header>
       <p class="hint">Sjeldnere oppdatering og lengre stilletid sparer batteri. I stilletiden viser Kindle en nattskjerm og henter ikke nye varsler.</p>
       <div class="row">
         <label>Oppdater hvert <small>minutter, 5–120</small><input type="number" name="interval" min="5" max="120" required value="<?= e($form['interval']) ?>"></label>
@@ -647,7 +733,7 @@ $battery = $lastLog !== null && preg_match_all('/battery (\d{1,3})%/', $lastLog[
     </section>
 
     <section id="flights">
-      <header class="section-head"><span class="index">08</span><h2>Fly</h2></header>
+      <header class="section-head"><h2>Fly</h2></header>
       <p class="hint">En flyknapp nederst til høyre på værskjermene åpner «Fly over oss»: et kart med flyene i nærheten. Trykk på et fly for å se hvor det skal.</p>
       <div class="row">
         <label class="check"><input type="checkbox" name="flights" value="1" <?= $form['flights'] ? 'checked' : '' ?>> Vis flyknappen</label>
@@ -665,7 +751,7 @@ $battery = $lastLog !== null && preg_match_all('/battery (\d{1,3})%/', $lastLog[
     </section>
 
     <section id="bus">
-      <header class="section-head"><span class="index">09</span><h2>Buss</h2></header>
+      <header class="section-head"><h2>Buss</h2></header>
       <p class="hint">En bussknapp nederst på værskjermene åpner avgangene fra holdeplassene dine. Tidene kommer fra Entur. Holdeplassene skrives som Entur-nummer, for eksempel NSR:StopPlace:337; du finner dem ved å søke på stoppested.entur.org.</p>
       <div class="row">
         <label class="check"><input type="checkbox" name="bus" value="1" <?= $form['bus'] ? 'checked' : '' ?>> Vis bussknappen</label>
@@ -719,7 +805,7 @@ $battery = $lastLog !== null && preg_match_all('/battery (\d{1,3})%/', $lastLog[
     </section>
 
     <section id="waste">
-      <header class="section-head"><span class="index">10</span><h2>Renovasjon</h2></header>
+      <header class="section-head"><h2>Renovasjon</h2></header>
       <p class="hint">En egen skjerm med de neste hentedagene, åpnet med søppeldunken nederst på skjermen, og et varsel på «Nå» og «Stor» kvelden før og morgenen når avfallet hentes. Hentedagene kommer fra Norkart (Komtek), som står bak appen MinRenovasjon, og finnes for kommunene som bruker den. Adressen sendes til Norkart.</p>
       <div class="row">
         <label class="check"><input type="checkbox" name="waste" value="1" <?= $form['waste'] ? 'checked' : '' ?>> Vis renovasjon</label>
@@ -756,7 +842,7 @@ $battery = $lastLog !== null && preg_match_all('/battery (\d{1,3})%/', $lastLog[
     </section>
 
     <section id="aurora">
-      <header class="section-head"><span class="index">11</span><h2>Nordlys</h2></header>
+      <header class="section-head"><h2>Nordlys</h2></header>
       <p class="hint">Viser et varsel på Nå-skjermen når det er mørkt og nordlysaktiviteten (Kp, fra NOAA) er ventet å nå grensen. 5 passer for Sør-Norge. Lavere gir flere varsler, men oftere bare et svakt lys lavt i nord.</p>
       <div class="row">
         <label class="check"><input type="checkbox" name="aurora" value="1" <?= $form['aurora'] ? 'checked' : '' ?>> Vis nordlysvarsel</label>
@@ -765,7 +851,7 @@ $battery = $lastLog !== null && preg_match_all('/battery (\d{1,3})%/', $lastLog[
     </section>
 
     <section id="light">
-      <header class="section-head"><span class="index">12</span><h2>Lys</h2></header>
+      <header class="section-head"><h2>Lys</h2></header>
       <p class="hint">Frontlyset bruker batteri. Styrke 0 holder det av hele døgnet. Når Kindle står til lading, kan lyset være sterkere: da er det på hele dagen, unntatt i stilletiden.</p>
       <div class="row">
         <label>Lysstyrke <small>0–24, 0 = av</small><input type="number" name="light_level" min="0" max="24" required value="<?= e($form['light_level']) ?>"></label>
@@ -776,7 +862,7 @@ $battery = $lastLog !== null && preg_match_all('/battery (\d{1,3})%/', $lastLog[
     </section>
 
     <section id="password">
-      <header class="section-head"><span class="index">13</span><h2>Bytt passord</h2></header>
+      <header class="section-head"><h2>Bytt passord</h2></header>
       <p class="hint">La feltene stå tomme for å beholde passordet.</p>
       <div class="row">
         <label>Nytt passord <input type="password" name="new_password" autocomplete="new-password" minlength="<?= MIN_PASSWORD_LENGTH ?>"></label>
@@ -785,7 +871,7 @@ $battery = $lastLog !== null && preg_match_all('/battery (\d{1,3})%/', $lastLog[
     </section>
 
     <section id="log">
-      <header class="section-head"><span class="index">14</span><h2>Kindle-logg</h2></header>
+      <header class="section-head"><h2>Kindle-logg</h2></header>
       <p class="hint">Kindle sender de nyeste linjene i loggen sin hit ved hver oppdatering, så du kan se hva den gjør uten USB-kabel.</p>
       <label class="check"><input type="checkbox" name="log_upload" value="1" <?= $form['log_upload'] ? 'checked' : '' ?>> Send loggen fra Kindle hit</label>
       <?php $kindleLog = $config['log_upload'] ? kindle_log($config) : null; ?>
@@ -798,7 +884,7 @@ $battery = $lastLog !== null && preg_match_all('/battery (\d{1,3})%/', $lastLog[
     </section>
 
     <section id="device">
-      <header class="section-head"><span class="index">15</span><h2>Få det på Kindle</h2></header>
+      <header class="section-head"><h2>Få det på Kindle</h2></header>
       <ol>
         <li>Kindle må være jailbreaket. <a href="https://kindlemodding.org/jailbreaking/" target="_blank" rel="noopener">Slik gjør du det</a>.</li>
         <li>Last ned filen under. Adressen til denne siden er allerede skrevet inn.</li>
@@ -822,38 +908,43 @@ $battery = $lastLog !== null && preg_match_all('/battery (\d{1,3})%/', $lastLog[
     <div class="device"><img id="preview" src="index.php?view=<?= e($config['default_view']) ?>&amp;x=1&amp;batt=84&amp;t=<?= time() ?>" alt="Slik ser skjermen ut nå"></div>
     <nav aria-label="Vis fane">
       <?php foreach (active_tabs($config['tabs']) as $key => $label): ?>
-      <button type="button" data-view="<?= e($key) ?>"><?= e(t($label)) ?></button>
+      <button type="button" data-view="<?= e($key) ?>" class="<?= $key === $config['default_view'] ? 'on' : '' ?>"><?= e(t($label)) ?></button>
       <?php endforeach; ?>
     </nav>
-    <p class="hint">Forhåndsvisningen viser lagrede innstillinger.</p>
+    <p class="hint">Forhåndsvisningen følger valgene dine, også før du lagrer.</p>
   </aside>
 </div>
 
   <script>
-    // One section at a time: the links in the rail choose which. Without
-    // scripts every section is simply shown, one after the other.
+    // One group of sections at a time: the links in the bar choose which.
+    // Without scripts every section is simply shown, one after the other.
     var panels = document.querySelectorAll('#settings > section');
     var panelLinks = document.querySelectorAll('.tabs a');
+    var app = document.querySelector('.app');
     function showPanel(id) {
-      if (!document.getElementById(id)) {
-        id = panels[0].id;
-      }
-      panels.forEach(function (panel) { panel.hidden = panel.id !== id; });
+      var chosen = null;
       panelLinks.forEach(function (link) {
-        link.classList.toggle('on', link.dataset.panel === id);
-        if (link.dataset.panel === id) {
-          link.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+        if (link.dataset.panels.split(' ').indexOf(id) !== -1) {
+          chosen = link;
         }
       });
-      try { sessionStorage.setItem('panel', id); } catch (error) { /* private browsing: start on the first section next time */ }
+      chosen = chosen || panelLinks[0];
+      var ids = chosen.dataset.panels.split(' ');
+      panels.forEach(function (panel) { panel.hidden = ids.indexOf(panel.id) === -1; });
+      panelLinks.forEach(function (link) { link.classList.toggle('on', link === chosen); });
+      chosen.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      // The front page shows the Kindle itself, and has nothing to save.
+      app.classList.toggle('wide', ids[0] === 'overview');
+      document.querySelector('.savebar').hidden = ids[0] === 'overview';
+      try { sessionStorage.setItem('panel', ids[0]); } catch (error) { /* private browsing: start on the front page next time */ }
     }
     var remembered = null;
     try { remembered = sessionStorage.getItem('panel'); } catch (error) { remembered = null; }
     showPanel(location.hash.slice(1) || remembered || panels[0].id);
-    panelLinks.forEach(function (link) {
+    document.querySelectorAll('a[href^="#"]').forEach(function (link) {
       link.addEventListener('click', function (event) {
         event.preventDefault();
-        showPanel(link.dataset.panel);
+        showPanel(link.getAttribute('href').slice(1));
         window.scrollTo(0, 0);
       });
     });
@@ -911,11 +1002,42 @@ $battery = $lastLog !== null && preg_match_all('/battery (\d{1,3})%/', $lastLog[
       }
     });
 
-    // Preview: switch between the tabs.
+    // Preview: switch between the tabs, and follow the form before it is saved.
+    // The server draws the picture from the form as it stands; while the form
+    // holds something it cannot accept, the last picture stays.
+    var previewImage = document.getElementById('preview');
+    var previewView = (document.querySelector('[data-view].on') || { dataset: { view: '' } }).dataset.view;
+    var previewTimer = null;
+    var previewUrl = null;
+    function drawPreview() {
+      var form = new FormData(document.getElementById('settings'));
+      form.set('action', 'preview');
+      form.set('preview_view', previewView);
+      previewImage.parentNode.classList.add('busy');
+      fetch('admin.php', { method: 'POST', body: form, credentials: 'same-origin' })
+        .then(function (response) { return response.ok ? response.blob() : null; })
+        .then(function (picture) {
+          if (picture && picture.type === 'image/png') {
+            if (previewUrl) {
+              URL.revokeObjectURL(previewUrl);
+            }
+            previewUrl = URL.createObjectURL(picture);
+            previewImage.src = previewUrl;
+          }
+        })
+        .catch(function () {})
+        .then(function () { previewImage.parentNode.classList.remove('busy'); });
+    }
     document.querySelectorAll('[data-view]').forEach(function (button) {
       button.addEventListener('click', function () {
-        document.getElementById('preview').src = 'index.php?view=' + encodeURIComponent(button.dataset.view) + '&x=1&batt=84&t=' + Date.now();
+        previewView = button.dataset.view;
+        document.querySelectorAll('[data-view]').forEach(function (other) { other.classList.toggle('on', other === button); });
+        drawPreview();
       });
+    });
+    document.getElementById('settings').addEventListener('change', function () {
+      clearTimeout(previewTimer);
+      previewTimer = setTimeout(drawPreview, 400);
     });
     // Place search: look the text up in Kartverket's open address and
     // place-name registers, and fill in the form from the result picked.

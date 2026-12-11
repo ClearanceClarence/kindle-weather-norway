@@ -9,7 +9,7 @@ declare(strict_types=1);
 // The version of this release: "v" and the release date, vYYYYMMDD. A second
 // release on the same day adds ".2". The Kindle script's SCRIPT_VERSION is
 // the release it last changed in.
-const APP_VERSION = 'v20261208';
+const APP_VERSION = 'v20261211.1';
 const VERSION_PATTERN = '/^v\d{8}(\.\d{1,2})?$/';
 
 require_once __DIR__ . '/i18n.php';
@@ -71,6 +71,23 @@ function load_config(string $serverDir): array
         'icon_dir'    => $serverDir . '/icons',
         'fonts'       => font_catalog($serverDir),
     ];
+    $config = apply_config($config);
+
+    date_default_timezone_set($config['timezone']);
+    ini_set('memory_limit', '256M');     // the canvas is drawn at twice the screen size
+    return $config;
+}
+
+/**
+ * Makes a configuration the one in use: corrects choices that do not exist,
+ * and sets the language, clock, date format, units and wind arrows from it.
+ * Also used by the admin page to draw a preview of settings not yet saved.
+ *
+ * @param array<string, mixed> $config see load_config()
+ * @return array<string, mixed> the configuration, corrected
+ */
+function apply_config(array $config): array
+{
     // Guard against a hand-edited config.php naming things that do not exist.
     if (!isset($config['fonts'][$config['font']])) {
         $config['font'] = SETTING_DEFAULTS['font'];
@@ -99,8 +116,5 @@ function load_config(string $serverDir): array
     date_pattern((string) $config['date_format']);
     units(['temp_unit' => $config['temp_unit'], 'wind_unit' => $config['wind_unit'], 'rain_unit' => $config['rain_unit']]);
     wind_arrows((string) $config['wind_arrows']);
-
-    date_default_timezone_set($config['timezone']);
-    ini_set('memory_limit', '256M');     // the canvas is drawn at twice the screen size
     return $config;
 }
